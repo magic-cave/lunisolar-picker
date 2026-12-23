@@ -56,6 +56,13 @@ export const fieldsOf = (calendar: CalendarSystem, epochDay: EpochDay): DateFiel
 export const firstEpochDayOfMonth = (calendar: CalendarSystem, month: VisibleMonth): EpochDay =>
   epochDayOfFields(calendar, { ...month, day: 1 });
 
+// Goal: 늘 어떤 날에 서 있어야 하는 휠이, 없는 윤달·30일이나 범위 밖 날을 가장 가까운 고를 수 있는 날로 맞춤 (스펙 5.4)
+// Constraint: 범위가 비면(min > max) 자를 끝이 없으므로 역법에 있는 날로만 맞춤
+export const nearestEpochDay = (calendar: CalendarSystem, fields: DateFields, bounds: CalendarBounds): EpochDay => {
+  const epochDay = epochDayOfFields(calendar, constrainDateFields(calendar, fields));
+  return bounds.min > bounds.max ? epochDay : clampEpochDay(epochDay, bounds);
+};
+
 export const supportedYearRange = (
   calendar: CalendarSystem,
 ): { readonly firstYear: number; readonly lastYear: number } => ({

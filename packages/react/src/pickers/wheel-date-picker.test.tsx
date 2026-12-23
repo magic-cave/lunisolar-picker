@@ -795,6 +795,76 @@ describe('WheelDatePicker', () => {
           .toEqual([[null, { validity: { isValid: false, reasons: ['outside-calendar-range'] } }]]);
       },
     );
+
+    describe('keeping the numbers', () => {
+      it.each([
+        ['the same numbers', '1990-05-05', '1990-05-28[u-ca=dangi]', '5'],
+        ['the nearest day for a 31st', '1990-05-31', '1990-06-22[u-ca=dangi]', '30'],
+      ])('moves a closed sheet to %s and reopens on it', async (_, initialValue, reported, day) => {
+        const onEntryCalendarChange = vi.fn();
+        const onValueChange = vi.fn();
+        const props = {
+          calendarSwitch: 'keep-numbers',
+          initialValue,
+          onEntryCalendarChange,
+          onValueChange,
+          presentation: 'sheet',
+        } as const;
+        const screen = await render(<LunarPicker {...props} entryCalendar="gregory" />);
+
+        await screen.rerender(<LunarPicker {...props} entryCalendar="dangi" />);
+
+        await expect.poll(() => onValueChange.mock.calls).toEqual([[reported, VALID_DETAILS]]);
+        await openWheel(screen);
+        await expectShownDate(screen, ['1990', '5월', day]);
+        await settleEffects();
+        expect(onValueChange).toHaveBeenCalledTimes(1);
+        expect(onEntryCalendarChange).not.toHaveBeenCalled();
+      });
+
+      it.each(['inline', 'sheet'] as const)('stops at max like a turned wheel (%s)', async (presentation) => {
+        const onValueChange = vi.fn();
+        const props = {
+          calendarSwitch: 'keep-numbers',
+          initialValue: '1990-05-05',
+          max: '1990-05-10',
+          onValueChange,
+          presentation,
+        } as const;
+        const screen = await render(<LunarPicker {...props} entryCalendar="gregory" />);
+
+        await screen.rerender(<LunarPicker {...props} entryCalendar="dangi" />);
+
+        await expect.poll(() => onValueChange.mock.calls).toEqual([['1990-05-10[u-ca=dangi]', VALID_DETAILS]]);
+      });
+
+      it('shows the moved day in the hint of an open sheet and reports it on confirm', async () => {
+        const onEntryCalendarChange = vi.fn();
+        const onValueChange = vi.fn();
+        const screen = await render(
+          <LunarPicker
+            calendarSwitch="keep-numbers"
+            hint={<CounterpartDate />}
+            initialValue="1990-05-05"
+            presentation="sheet"
+            {...{ onEntryCalendarChange, onValueChange }}
+          />,
+        );
+        await openWheel(screen);
+
+        await userEvent.click(calendarButtonIn('wheel-calendar-toggle', 'dangi'));
+
+        await expect
+          .poll(() => document.querySelector('[data-lsp-part="counterpart-date"]')?.textContent)
+          .toBe('양력 1990년 5월 28일 월요일');
+        expect(onValueChange).not.toHaveBeenCalled();
+        clickNow(screen.getByRole('button', { name: ko.labels.confirm }).element());
+        await expect.element(screen.getByRole('dialog')).not.toBeInTheDocument();
+        await settleEffects();
+        expect(onValueChange.mock.calls).toEqual([['1990-05-28[u-ca=dangi]', VALID_DETAILS]]);
+        expect(onEntryCalendarChange.mock.calls).toEqual([['dangi']]);
+      });
+    });
   });
 
   describe('solar and lunar buttons', () => {

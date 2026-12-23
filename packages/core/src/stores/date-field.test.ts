@@ -385,6 +385,63 @@ describe('date field', () => {
     expect(lunar.isLeapMonth).toBe(true);
   });
 
+  describe('switching the calendar while keeping the numbers', () => {
+    const lunarContext = createTestContext({ calendars: [gregory, dangi] });
+    const fieldOn = (month: number, day: number, calendarId: 'dangi' | 'gregory' = 'gregory') =>
+      createDateFieldState(lunarContext, {
+        selected: { epochDay: epochDayFromCivil(1990, month, day), calendarId },
+        entryCalendarId: calendarId,
+      });
+    const keepNumbersIn = (calendarId: 'dangi' | 'gregory'): DateFieldEvent => ({
+      type: 'calendar.set',
+      calendarId,
+      calendarSwitch: 'keep-numbers',
+    });
+
+    it('reads the same numbers in the other calendar and back', () => {
+      const lunar = dateFieldReducer(fieldOn(5, 5), keepNumbersIn('dangi'), lunarContext);
+      const solar = dateFieldReducer(lunar, keepNumbersIn('gregory'), lunarContext);
+
+      expect(lunar.segments.map((segment) => segment.value)).toEqual([1990, 5, 5]);
+      expect(dateFieldResult(lunar, lunarContext).epochDay).toBe(epochDayFromCivil(1990, 5, 28));
+      expect(dateFieldResult(solar, lunarContext).epochDay).toBe(epochDayFromCivil(1990, 5, 5));
+    });
+
+    it('turns the leap month off in a calendar without leap months', () => {
+      const leapMonth = fieldOn(6, 27, 'dangi');
+      expect(leapMonth.isLeapMonth).toBe(true);
+
+      const solar = dateFieldReducer(leapMonth, keepNumbersIn('gregory'), lunarContext);
+
+      expect(solar.isLeapMonth).toBe(false);
+      expect(dateFieldResult(solar, lunarContext).epochDay).toBe(epochDayFromCivil(1990, 5, 5));
+    });
+
+    it('keeps a day the new calendar does not have and reports it', () => {
+      const lunar = dateFieldReducer(fieldOn(5, 31), keepNumbersIn('dangi'), lunarContext);
+
+      expect(lunar.segments.map((segment) => segment.value)).toEqual([1990, 5, 31]);
+      expect(dateFieldResult(lunar, lunarContext)).toEqual({
+        epochDay: null,
+        validity: { isValid: false, reasons: ['invalid-date'] },
+      });
+    });
+
+    it.each(['keep-day', 'keep-numbers'] as const)('keeps half-typed numbers (%s)', (calendarSwitch) => {
+      const empty = createDateFieldState(lunarContext, { selected: null, entryCalendarId: 'gregory' });
+      const halfTyped = reduceEvents(dateFieldReducer, empty, typed('199005'), lunarContext);
+
+      const lunar = dateFieldReducer(
+        halfTyped,
+        { type: 'calendar.set', calendarId: 'dangi', calendarSwitch },
+        lunarContext,
+      );
+
+      expect(lunar.entryCalendarId).toBe('dangi');
+      expect(lunar.segments.map((segment) => segment.value)).toEqual([1990, 5, null]);
+    });
+  });
+
   it('leaves the segments empty instead of throwing for a day the entry calendar cannot represent', () => {
     const lunarContext = createTestContext({ calendars: [gregory, dangi] });
     const beyondLunarRange = { epochDay: epochDayFromCivil(2060, 1, 1), calendarId: 'dangi' } as const;

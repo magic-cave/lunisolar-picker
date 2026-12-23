@@ -8,6 +8,7 @@ import {
   constrainDateFields,
   epochDayOfFields,
   fieldsOf,
+  nearestEpochDay,
   supportedYearRange,
 } from './calendar-math';
 
@@ -36,6 +37,28 @@ describe('calendar-math', () => {
   it('reads the first and last supported years of a calendar', () => {
     expect(supportedYearRange(gregory)).toEqual({ firstYear: 1, lastYear: 9999 });
     expect(supportedYearRange(dangi).firstYear).toBe(1900);
+  });
+
+  describe('nearestEpochDay', () => {
+    const lunarFifthMonth = { year: 1990, monthCode: 'M05', day: 31 } as const;
+
+    it('moves fields the calendar does not have to the nearest day', () => {
+      const bounds = boundsFor(dangi, resolveConstraints({}));
+
+      expect(fieldsOf(dangi, nearestEpochDay(dangi, lunarFifthMonth, bounds))).toEqual({ ...lunarFifthMonth, day: 30 });
+    });
+
+    it('stops at the edge of the bounds', () => {
+      const bounds = boundsFor(dangi, resolveConstraints({ max: '1990-06-01' }));
+
+      expect(nearestEpochDay(dangi, lunarFifthMonth, bounds)).toBe(epochDayFromCivil(1990, 6, 1));
+    });
+
+    it('ignores bounds that leave no day to stand on', () => {
+      const bounds = boundsFor(dangi, resolveConstraints({ max: '1800-01-01' }));
+
+      expect(nearestEpochDay(dangi, lunarFifthMonth, bounds)).toBe(epochDayFromCivil(1990, 6, 22));
+    });
   });
 
   describe('constrainDateFields', () => {

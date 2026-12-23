@@ -338,6 +338,77 @@ describe('DateField', () => {
     });
   });
 
+  describe('calendarSwitch="keep-numbers"', () => {
+    const TOGGLE = 'date-field-calendar-toggle';
+    const renderField = (props: DateField.RootProps) =>
+      render(
+        <DateField.Root
+          aria-label="생년월일"
+          locale={ko}
+          calendars={[dangi]}
+          calendarSwitch="keep-numbers"
+          render={(rootProps) => (
+            <>
+              <DateField.CalendarToggle />
+              <div {...rootProps} />
+            </>
+          )}
+          {...props}
+        />,
+      );
+
+    it('reads the typed numbers in the pressed calendar and back, reporting each press once', async () => {
+      const onEntryCalendarChange = vi.fn();
+      const onValueChange = vi.fn();
+      await renderField({ defaultValue: '1990-05-05', onEntryCalendarChange, onValueChange });
+
+      await userEvent.click(calendarButtonIn(TOGGLE, 'dangi'));
+      await settleEffects();
+      expect(onValueChange.mock.calls.map(([value]) => value)).toEqual(['1990-05-28[u-ca=dangi]']);
+
+      await userEvent.click(calendarButtonIn(TOGGLE, 'gregory'));
+      await settleEffects();
+      expect(onValueChange.mock.calls.map(([value]) => value)).toEqual(['1990-05-28[u-ca=dangi]', '1990-05-05']);
+      expect(onEntryCalendarChange.mock.calls).toEqual([['dangi'], ['gregory']]);
+    });
+
+    it('keeps a day the new calendar does not have on screen and reports it as invalid', async () => {
+      const onValueChange = vi.fn();
+      const screen = await renderField({ defaultValue: '1990-05-31', onValueChange });
+
+      await userEvent.click(calendarButtonIn(TOGGLE, 'dangi'));
+
+      await expect
+        .poll(() => onValueChange.mock.calls)
+        .toEqual([[null, { validity: { isValid: false, reasons: ['invalid-date'] } }]]);
+      await expect.element(screen.getByRole('spinbutton', { name: ko.labels.day })).toHaveTextContent('31');
+    });
+
+    it('follows the same rule when the app changes entryCalendar, without a calendar callback', async () => {
+      const onEntryCalendarChange = vi.fn();
+      const onValueChange = vi.fn();
+      const fieldIn = (entryCalendar: 'dangi' | 'gregory') => (
+        <DateField.Root
+          aria-label="생년월일"
+          locale={ko}
+          calendars={[dangi]}
+          calendarSwitch="keep-numbers"
+          defaultValue="1990-06-27[u-ca=dangi]"
+          entryCalendar={entryCalendar}
+          onEntryCalendarChange={onEntryCalendarChange}
+          onValueChange={onValueChange}
+        />
+      );
+      const screen = await render(fieldIn('dangi'));
+
+      await screen.rerender(fieldIn('gregory'));
+
+      await settleEffects();
+      expect(onValueChange.mock.calls.map(([value]) => value)).toEqual(['1990-05-05']);
+      expect(onEntryCalendarChange).not.toHaveBeenCalled();
+    });
+  });
+
   describe('CalendarToggle', () => {
     const TOGGLE = 'date-field-calendar-toggle';
 

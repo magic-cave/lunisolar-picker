@@ -11,6 +11,8 @@ const DAYS_PER_WEEK = 7;
 
 export const VALID: Validity = { isValid: true, reasons: [] };
 
+// Goal: 입력 역법을 바꿀 때 지킬 것. keep-day는 같은 날을 새 역법으로 다시 적고, keep-numbers는 연·월·일 숫자를 새 역법으로 다시 읽음
+export type CalendarSwitch = 'keep-day' | 'keep-numbers';
 export type CommitMode = 'immediate' | 'confirm';
 export type DateSegmentKind = 'year' | 'month' | 'day';
 export type TimeSegmentKind = 'hour' | 'minute';

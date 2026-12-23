@@ -9,6 +9,7 @@ import {
   toMonthCode,
 } from '@lunisolar-picker/calendar';
 import {
+  type CalendarSwitch,
   createDateFieldState,
   type DateFieldEvent,
   type DateFieldResult,
@@ -68,6 +69,7 @@ export type DateFieldStore = {
 };
 
 export type DateFieldStoreOptions = {
+  readonly calendarSwitch?: CalendarSwitch | undefined;
   // Constraint: 범위 필드는 범위 제약(maxDays 등)도 넘김. 컨텍스트가 범위 검증에 쓸 수 있게 해석해 둠
   readonly constraints: RangeConstraints;
   // Goal: 제어 중일 때 이 렌더의 역법 구성으로 해석한 부모 값. 역법 구성이 바뀌어 store를 다시 만들 때 칸에 둘 값 (비제어면 쓰지 않음)
@@ -192,7 +194,7 @@ export const useDateFieldSegments = (store: DateFieldStore, options: DateFieldSe
 };
 
 export const useDateFieldStore = (options: DateFieldStoreOptions): DateFieldStore => {
-  const { settings, constraints, requestedEntryCalendarId } = options;
+  const { calendarSwitch, settings, constraints, requestedEntryCalendarId } = options;
   const context = usePickerContext(settings, { constraints, commitMode: 'immediate', numberOfMonths: 1 });
   const previousEntryCalendarRef = useRef<CalendarSystem>(gregory);
   // Constraint: 로케일(칸 순서)이나 역법 구성이 바뀌면 이전 상태로 store를 다시 만듦. 역법 구성이 바뀐 렌더 안에서 바로 고쳐야 빠진 역법을 찾다가 렌더가 던지지 않음
@@ -226,8 +228,8 @@ export const useDateFieldStore = (options: DateFieldStoreOptions): DateFieldStor
     }
     // 의도적 변경: React ref 객체는 current 대입으로만 갱신됨
     lastRequestedEntryCalendarIdRef.current = requestedEntryCalendarId;
-    send({ type: 'calendar.set', calendarId: requestedEntryCalendarId });
-  }, [requestedEntryCalendarId, send]);
+    send({ type: 'calendar.set', calendarId: requestedEntryCalendarId, calendarSwitch });
+  }, [calendarSwitch, requestedEntryCalendarId, send]);
 
   // Goal: 입력 역법의 단일 출처는 store. 값 문자열·윤달 판단·data-calendar가 모두 같은 역법을 봄
   const entryCalendar = findCalendar(settings.calendars, state.entryCalendarId);

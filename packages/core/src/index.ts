@@ -30,6 +30,7 @@ export {
   epochDayOfFields,
   fieldsOf,
   firstEpochDayOfMonth,
+  nearestEpochDay,
   supportedYearRange,
 } from './grid/calendar-math';
 export type { BuildMonthGridOptions, MonthGrid, MonthGridCell } from './grid/month-grid';
@@ -82,6 +83,7 @@ export { createTimeFieldState, timeFieldReducer, timeFieldResult } from './store
 export type { WheelDateColumns, WheelTimeColumns } from './stores/wheel-columns';
 export { buildTimeColumns, buildWheelDateColumns } from './stores/wheel-columns';
 export type {
+  CalendarSwitch,
   CommitMode,
   DateSegmentKind,
   EpochRange,

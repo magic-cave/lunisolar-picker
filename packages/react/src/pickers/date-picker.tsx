@@ -1,5 +1,5 @@
 import type { CalendarId, DateString } from '@lunisolar-picker/calendar';
-import { type LocaleLabels, VALID, type Validity, validateDate } from '@lunisolar-picker/core';
+import { type CalendarSwitch, type LocaleLabels, VALID, type Validity, validateDate } from '@lunisolar-picker/core';
 import { type ReactElement, type ReactNode, type Ref, useImperativeHandle, useRef, useState } from 'react';
 import { PART_ATTRIBUTE, partAttributes } from '../contract/data-attributes';
 import {
@@ -34,6 +34,8 @@ export interface DatePickerProps extends UseCalendarProps, PickerOpenProps {
   readonly 'aria-describedby'?: string | undefined;
   readonly 'aria-label'?: string | undefined;
   readonly 'aria-labelledby'?: string | undefined;
+  // Goal: 입력 칸의 역법을 바꿀 때 같은 날을 다시 적을지(keep-day, 기본) 숫자를 그대로 두고 새 역법으로 읽을지(keep-numbers) 정함. 달력의 전환은 늘 보기만 바꿈
+  readonly calendarSwitch?: CalendarSwitch | undefined;
   readonly className?: string | undefined;
   readonly footer?: ReactNode;
   // Goal: 입력 칸(앱 트리거를 쓰면 트리거) 아래 한 줄. 안에서 usePickerDate로 지금 보이는 날을 읽고 바꿈
@@ -70,6 +72,7 @@ export const DatePicker = (props: DatePickerProps): ReactElement => {
     'aria-describedby': ariaDescribedBy,
     'aria-label': ariaLabel,
     'aria-labelledby': ariaLabelledBy,
+    calendarSwitch,
     className,
     commitMode,
     defaultDisplayCalendar,
@@ -242,6 +245,7 @@ export const DatePicker = (props: DatePickerProps): ReactElement => {
           key={fieldKey}
           {...sharedProps}
           ref={fieldRef}
+          calendarSwitch={calendarSwitch}
           id={id}
           aria-describedby={describedBy}
           aria-label={ariaLabel}

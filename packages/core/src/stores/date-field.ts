@@ -12,7 +12,7 @@ import { findCalendar, type PickerContext } from '../context';
 import type { Reducer } from '../create-store';
 import { clampEpochDay, fieldsOf, supportedYearRange } from '../grid/calendar-math';
 import type { LocaleData } from '../locales/locale-data';
-import { type DateSegmentKind, invalidBecause, VALID, type Validity } from '../types';
+import { type CalendarSwitch, type DateSegmentKind, invalidBecause, VALID, type Validity } from '../types';
 import {
   createSegment,
   reduceSegmentEvent,
@@ -52,13 +52,19 @@ export type DateFieldEvent =
   | SegmentEvent
   | { readonly type: 'text.paste'; readonly text: string }
   | { readonly type: 'leapMonth.toggle' }
-  | { readonly type: 'calendar.set'; readonly calendarId: CalendarId }
+  | {
+      readonly type: 'calendar.set';
+      readonly calendarId: CalendarId;
+      readonly calendarSwitch?: CalendarSwitch | undefined;
+    }
   | { readonly type: 'value.sync'; readonly selected: SelectedDay | null; readonly entryCalendarId: CalendarId };
 
 export interface DateFieldResult {
   readonly epochDay: EpochDay | null;
   readonly validity: Validity;
 }
+
+type CalendarSetEvent = Extract<DateFieldEvent, { readonly type: 'calendar.set' }>;
 
 type DateFieldScope = {
   readonly context: PickerContext;
@@ -132,7 +138,7 @@ export const dateFieldReducer: Reducer<DateFieldState, DateFieldEvent, PickerCon
     case 'leapMonth.toggle':
       return hasLeapMonths(entryCalendarOf(scope)) ? { ...state, isLeapMonth: !state.isLeapMonth } : state;
     case 'calendar.set':
-      return switchEntryCalendar(scope, event.calendarId);
+      return switchEntryCalendar(scope, event);
     case 'value.sync':
       return syncValue(scope, event);
     case 'segment.step':
@@ -263,8 +269,16 @@ const leapMonthNameMarker = (locale: LocaleData, calendarId: CalendarId): string
   return firstDigitIndex < 0 ? '' : leapMonthName.slice(0, firstDigitIndex).trim();
 };
 
-const switchEntryCalendar = ({ context, state }: DateFieldScope, calendarId: CalendarId): DateFieldState => {
+const switchEntryCalendar = (
+  { context, state }: DateFieldScope,
+  { calendarId, calendarSwitch }: CalendarSetEvent,
+): DateFieldState => {
   if (calendarId === state.entryCalendarId) return state;
+  // Constraint: 새 역법에 없는 날이 되어도 친 숫자를 고치지 않음. 결과가 invalid-date로 알림 (스펙 5.4)
+  if (calendarSwitch === 'keep-numbers') {
+    const isLeapMonth = state.isLeapMonth && hasLeapMonths(findCalendar(context.calendars, calendarId));
+    return { ...state, entryCalendarId: calendarId, isLeapMonth };
+  }
   const { epochDay } = dateFieldResult(state, context);
   const parts = epochDay === null ? null : representablePartsOf(findCalendar(context.calendars, calendarId), epochDay);
   if (parts === null) return { ...state, entryCalendarId: calendarId, isLeapMonth: false };

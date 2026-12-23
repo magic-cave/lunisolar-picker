@@ -36,6 +36,7 @@ With `presentation="sheet"` the trigger shows the value (or `placeholder`; witho
 | `initialDate` | `string` | today | Date the drums show while the value is empty, also after clearing or a form reset. An unreadable date is ignored. Added in 0.5.0. |
 | `entryCalendar`, `defaultEntryCalendar`, `onEntryCalendarChange` | `'gregory' \| 'dangi'` | value's calendar | Which calendar the drums use when lunar dates are enabled. |
 | `showsCalendarToggle` | `boolean` | `true` unless `entryCalendar` is set | Show the solar and lunar buttons when more than one calendar is enabled. Added in 0.5.0. |
+| `calendarSwitch` | `'keep-day' \| 'keep-numbers'` | `'keep-day'` | What a solar/lunar switch keeps: the day, or the numbers on screen read in the new calendar. See [Korean lunar calendar](../../guides/lunar-calendar/#switching-the-calendar-of-an-entered-date). Added in 0.5.0. |
 | `hint` | `ReactNode` | | A line under the drums, for example `<CounterpartDate />`. In a sheet it sits above Confirm and follows the draft. See [Korean lunar calendar](../../guides/lunar-calendar/#show-the-same-day-in-the-other-calendar). Added in 0.5.0. |
 | `open`, `defaultOpen`, `onOpenChange` | `boolean` | | Control the sheet. |
 | `isClearable`, `renderTrigger`, `placeholder`, `ref`, `onBlur`, `onInvalidValue` | | | As on DatePicker. |

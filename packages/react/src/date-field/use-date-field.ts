@@ -1,5 +1,5 @@
 import { type CalendarId, calendarIdOf, type DateString, gregory } from '@lunisolar-picker/calendar';
-import type { DateConstraints } from '@lunisolar-picker/core';
+import type { CalendarSwitch, DateConstraints } from '@lunisolar-picker/core';
 import { useCallback, useMemo, useState } from 'react';
 import type { SharedPickerProps, ValueChangeDetails } from '../settings/shared-picker-props';
 import { usePickerSettings } from '../settings/use-picker-settings';
@@ -19,6 +19,8 @@ export interface DateFieldApi extends DateFieldCore {
 }
 
 export interface UseDateFieldProps extends SharedPickerProps, DateConstraints {
+  // Goal: 역법을 바꿀 때 같은 날을 다시 적을지(keep-day, 기본) 숫자를 그대로 두고 새 역법으로 읽을지(keep-numbers) 정함
+  readonly calendarSwitch?: CalendarSwitch | undefined;
   readonly value?: string | null | undefined;
   readonly defaultValue?: string | null | undefined;
   readonly onValueChange?: ((value: DateString | null, details: ValueChangeDetails) => void) | undefined;
@@ -41,6 +43,7 @@ export const useDateField = (props: UseDateFieldProps): DateFieldApi => {
     () => controlled.value ?? parseOptionalDate(props.defaultValue, settings.calendars).value,
   );
   const core = useDateFieldCore({
+    calendarSwitch: props.calendarSwitch,
     settings,
     constraints: props,
     isControlled: controlled.isControlled,
@@ -87,7 +90,7 @@ export const useDateField = (props: UseDateFieldProps): DateFieldApi => {
   // Constraint: 입력 칸은 부모가 거부해도 되돌리지 않음(useValueBridge와 같은 정책). 사용자가 바꾼 역법은 바로 반영하고 알림. 제어 prop은 다음에 바뀔 때 다시 밀어 넣음
   const setEntryCalendar = (calendarId: CalendarId): void => {
     if (calendarId === core.state.entryCalendarId) return;
-    core.send({ type: 'calendar.set', calendarId });
+    core.send({ type: 'calendar.set', calendarId, calendarSwitch: props.calendarSwitch });
     props.onEntryCalendarChange?.(calendarId);
   };
 

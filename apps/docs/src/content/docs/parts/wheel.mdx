@@ -24,6 +24,8 @@ For dates, `useWheelDate` builds the year, month and day options (including luna
 
 `useWheelDate({ initialDate: '1990-01-01' })` starts an empty wheel on that date instead of today, without setting a value. _Added in 0.5.0._
 
+`useWheelDate({ calendarSwitch: 'keep-numbers' })` keeps the year, month and day on screen when the calendar switches, instead of the day they stand for. _Added in 0.5.0._
+
 The result of `useWheelDate` also has `setValue(value)`, which turns all three columns to a date at once. _Added in 0.5.0._
 
 `Wheel.CalendarToggle` draws solar and lunar buttons for a date wheel. Pass it the `useWheelDate` result and place it outside `Wheel.Root`. _Added in 0.5.0._

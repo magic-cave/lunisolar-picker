@@ -1001,6 +1001,49 @@ describe('DatePicker', () => {
       expect(onValueChange).not.toHaveBeenCalled();
     });
 
+    it('keeps the entered numbers on a field switch when asked, and still only changes the view from the grid', async () => {
+      const onValueChange = vi.fn();
+      const screen = await renderLunarPicker({
+        calendarSwitch: 'keep-numbers',
+        defaultValue: '1990-05-05',
+        hint: <CounterpartDate />,
+        onValueChange,
+      });
+
+      await userEvent.click(calendarButtonIn(FIELD_TOGGLE, 'dangi'));
+      await expect.poll(() => onValueChange.mock.calls).toEqual([['1990-05-28[u-ca=dangi]', VALID_DETAILS]]);
+      await expect.element(screen.getByText('양력 1990년 5월 28일 월요일')).toBeInTheDocument();
+      await screen.getByRole('button', { name: ko.labels.chooseDate }).click();
+      await userEvent.click(calendarButtonIn(GRID_TOGGLE, 'gregory'));
+      await expect.poll(() => pressedCalendarIn(GRID_TOGGLE)).toBe(SOLAR_NAME);
+
+      await settleEffects();
+      expect(onValueChange).toHaveBeenCalledTimes(1);
+      expect(hiddenInputNamed(FIELD_NAME).value).toBe('1990-05-28[u-ca=dangi]');
+    });
+
+    it('takes a value the app supplies in the other calendar as it is while keeping numbers', async () => {
+      const onValueChange = vi.fn();
+      const pickerWith = (value: string) => (
+        <KoreanProvider hasLunar>
+          <DatePicker
+            calendarSwitch="keep-numbers"
+            name={FIELD_NAME}
+            presentation="popover"
+            value={value}
+            onValueChange={onValueChange}
+          />
+        </KoreanProvider>
+      );
+      const screen = await render(pickerWith('1990-05-05'));
+
+      await screen.rerender(pickerWith('1990-05-05[u-ca=dangi]'));
+
+      await expect.element(screen.getByRole('spinbutton', { name: ko.labels.month })).toHaveTextContent('04');
+      await settleEffects();
+      expect(onValueChange).not.toHaveBeenCalled();
+    });
+
     it('opens the grid in the calendar of a value the app supplies after a switch', async () => {
       const pickerWith = (value: string | null) => (
         <KoreanProvider hasLunar>

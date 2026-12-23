@@ -11,9 +11,11 @@ import {
   clampEpochDay,
   type DateConstraints,
   epochDayOfFields,
+  fieldsOf,
   findCalendar,
   invalidBecause,
   type LocaleLabels,
+  nearestEpochDay,
   resolveConstraints,
   VALID,
   type Validity,
@@ -230,11 +232,21 @@ export const WheelDatePicker = (props: WheelDatePickerProps): ReactElement => {
     setOpen(false);
   };
 
-  // Goal: 인라인 휠처럼 같은 날을 앱이 요청한 역법으로 다시 적어 알림. 그 역법이 적을 수 없는 날이면 값을 비우고 이유를 알림 (계약 §3.3)
+  // Goal: 인라인 휠처럼 같은 날(keep-numbers면 같은 숫자)을 앱이 요청한 역법으로 다시 적어 알림. 그 역법이 적을 수 없는 날이면 값을 비우고 이유를 알림 (계약 §3.3)
   const restateValue = (calendarId: CalendarId): void => {
     const calendar = settings.calendars.find((candidate) => candidate.id === calendarId);
     if (parsedValue === null || calendar === undefined || calendarIdOf(parsedValue) === calendarId) return;
-    const restated = formatDate(epochDayOf(parsedValue), calendar);
+    const epochDay = epochDayOf(parsedValue);
+    const restated = formatDate(
+      wheelProps.calendarSwitch === 'keep-numbers'
+        ? nearestEpochDay(
+            calendar,
+            fieldsOf(findCalendar(settings.calendars, calendarIdOf(parsedValue)), epochDay),
+            boundsFor(calendar, resolveConstraints(props, calendar, settings.calendars)),
+          )
+        : epochDay,
+      calendar,
+    );
     // Constraint: 앱이 같은 갱신에서 시트까지 열었으면 초안이 이미 옛 표기로 시작했으므로 새 표기로 다시 시작함
     remountField();
     if (restated.isOk) {

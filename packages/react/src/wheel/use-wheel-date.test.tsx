@@ -1,3 +1,4 @@
+import { parseDate } from '@lunisolar-picker/calendar';
 import { dangi } from '@lunisolar-picker/calendar/dangi';
 import { en } from '@lunisolar-picker/core/locales/en';
 import { ko } from '@lunisolar-picker/core/locales/ko';
@@ -286,6 +287,124 @@ describe('useWheelDate', () => {
 
       await expect.poll(() => onValueChange.mock.calls.map(([value]) => value)).toEqual(['2026-10-14[u-ca=dangi]']);
       expect(onEntryCalendarChange.mock.calls).toEqual([]);
+    });
+
+    describe('keeping the numbers', () => {
+      it.each([
+        ['the same numbers', '1990-05-05', '1990-05-28[u-ca=dangi]', 5],
+        ['the nearest day for a 31st', '1990-05-31', '1990-06-22[u-ca=dangi]', 30],
+      ])('moves a user switch to %s and reports it once', async (_, defaultValue, reported, day) => {
+        const onValueChange = vi.fn();
+        const onEntryCalendarChange = vi.fn();
+        const screen = await render(
+          <WheelDateProbe
+            calendars={[dangi]}
+            calendarSwitch="keep-numbers"
+            {...{ defaultValue, onEntryCalendarChange, onValueChange }}
+          />,
+        );
+
+        await screen.getByRole('button', { name: 'Lunar' }).click();
+
+        await settleEffects();
+        expect((await readProbe(screen)).fields).toEqual({ year: 1990, monthCode: 'M05', day });
+        expect(onValueChange.mock.calls.map(([value]) => value)).toEqual([reported]);
+        expect(onEntryCalendarChange.mock.calls).toEqual([['dangi']]);
+      });
+
+      it('turns a leap month into the regular month when the parent changes the entry calendar', async () => {
+        const onValueChange = vi.fn();
+        const onEntryCalendarChange = vi.fn();
+        const props = {
+          calendars: [dangi],
+          calendarSwitch: 'keep-numbers',
+          defaultValue: '1990-06-27[u-ca=dangi]',
+          onEntryCalendarChange,
+          onValueChange,
+        } as const;
+        const screen = await render(<WheelDateProbe {...props} entryCalendar="dangi" />);
+
+        await screen.rerender(<WheelDateProbe {...props} entryCalendar="gregory" />);
+
+        await settleEffects();
+        expect(onValueChange.mock.calls.map(([value]) => value)).toEqual(['1990-05-05']);
+        expect(onEntryCalendarChange).not.toHaveBeenCalled();
+      });
+
+      it('stops at max when the same numbers fall after it', async () => {
+        const onValueChange = vi.fn();
+        const screen = await render(
+          <WheelDateProbe
+            calendars={[dangi]}
+            calendarSwitch="keep-numbers"
+            defaultValue="1990-05-05"
+            max="1990-05-10"
+            onValueChange={onValueChange}
+          />,
+        );
+
+        await screen.getByRole('button', { name: 'Lunar' }).click();
+
+        await expect
+          .poll(() => onValueChange.mock.calls)
+          .toEqual([['1990-05-10[u-ca=dangi]', { validity: { isValid: true, reasons: [] } }]]);
+      });
+
+      it('reads the numbers of a value set just before the switch in the same handler', async () => {
+        const onValueChange = vi.fn();
+        const PrefillProbe = () => {
+          const wheelDate = useWheelDate({
+            calendars: [dangi],
+            calendarSwitch: 'keep-numbers',
+            defaultValue: '2000-01-01',
+            onValueChange,
+          });
+          const prefill = (value: string): void => {
+            const parsed = parseDate(value, { calendars: [dangi] });
+            if (parsed.isOk) wheelDate.setValue(parsed.value.value);
+            wheelDate.setEntryCalendar('dangi');
+          };
+          return (
+            <>
+              <button type="button" onClick={() => prefill('1990-05-05')}>
+                Solar numbers
+              </button>
+              <button type="button" onClick={() => prefill('1985-03-20[u-ca=dangi]')}>
+                Lunar date
+              </button>
+            </>
+          );
+        };
+        const first = await render(<PrefillProbe />);
+        await first.getByRole('button', { name: 'Solar numbers' }).click();
+        await expect.poll(() => onValueChange.mock.calls.map(([value]) => value)).toEqual(['1990-05-28[u-ca=dangi]']);
+        await first.unmount();
+        onValueChange.mockClear();
+
+        const second = await render(<PrefillProbe />);
+        await second.getByRole('button', { name: 'Lunar date' }).click();
+        await expect.poll(() => onValueChange.mock.calls.map(([value]) => value)).toEqual(['1985-03-20[u-ca=dangi]']);
+      });
+
+      it('keeps the numbers an empty wheel shows without choosing them', async () => {
+        const onValueChange = vi.fn();
+        const screen = await render(
+          <WheelDateProbe
+            calendars={[dangi]}
+            calendarSwitch="keep-numbers"
+            initialDate="1990-05-05"
+            onValueChange={onValueChange}
+          />,
+        );
+
+        await screen.getByRole('button', { name: 'Lunar' }).click();
+
+        await settleEffects();
+        const snapshot = await readProbe(screen);
+        expect(snapshot.fields).toEqual({ year: 1990, monthCode: 'M05', day: 5 });
+        expect(snapshot.value).toBeNull();
+        expect(onValueChange).not.toHaveBeenCalled();
+      });
     });
   });
 

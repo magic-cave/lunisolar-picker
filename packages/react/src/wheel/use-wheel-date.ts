@@ -11,13 +11,13 @@ import {
 import {
   boundsFor,
   buildWheelDateColumns,
+  type CalendarSwitch,
   clampEpochDay,
-  constrainDateFields,
   type DateConstraints,
-  epochDayOfFields,
   fieldsOf,
   findCalendar,
   invalidBecause,
+  nearestEpochDay,
   type PickerContext,
   type ResolvedConstraints,
   VALID,
@@ -64,6 +64,8 @@ type WheelDatePosition =
     };
 
 export interface UseWheelDateProps extends SharedPickerProps, Omit<DateConstraints, 'isDateDisabled'> {
+  // Goal: 역법을 바꿀 때 같은 날을 다시 적을지(keep-day, 기본) 숫자를 그대로 두고 새 역법으로 읽을지(keep-numbers) 정함
+  readonly calendarSwitch?: CalendarSwitch | undefined;
   readonly value?: string | null | undefined;
   readonly defaultValue?: string | null | undefined;
   readonly onValueChange?: ((value: DateString | null, details: ValueChangeDetails) => void) | undefined;
@@ -105,7 +107,7 @@ export interface WheelDateRootProps {
   readonly ref: RefCallback<HTMLElement>;
 }
 
-// Constraint: 선택한 날은 React 상태로 둠. core 함수(boundsFor·constrainDateFields·buildWheelDateColumns) 위의 얇은 연결이라 별도 store 없이 씀 (preflight 4.9)
+// Constraint: 선택한 날은 React 상태로 둠. core 함수(boundsFor·nearestEpochDay·buildWheelDateColumns) 위의 얇은 연결이라 별도 store 없이 씀 (preflight 4.9)
 export const useWheelDate = (props: UseWheelDateProps): WheelDateApi => {
   const settings = usePickerSettings(props);
   const controlled = useParsedValue(
@@ -161,6 +163,25 @@ export const useWheelDate = (props: UseWheelDateProps): WheelDateApi => {
   );
   const isInvalid = isVisiblyInvalid({ invalid: props.invalid === true, reasons: validity.reasons });
 
+  // Constraint: 렌더의 fields가 아니라 직전 위치에서 숫자를 읽음. 앱이 같은 처리에서 setValue 뒤에 역법을 바꾸면 방금 넣은 값이 옛 숫자로 덮이기 때문
+  const switchCalendar = (calendarId: CalendarId): void =>
+    setPosition((previous) => {
+      const nextCalendar = settings.calendars.find((candidate) => candidate.id === calendarId);
+      if (props.calendarSwitch !== 'keep-numbers' || nextCalendar === undefined || previous.calendarId === calendarId) {
+        return { ...previous, calendarId };
+      }
+      const previousCalendar = settings.calendars.find((candidate) => candidate.id === previous.calendarId) ?? gregory;
+      const previousBounds = boundsFor(previousCalendar, context.constraints);
+      // Constraint: 고를 날이 없는 휠은 역법 첫날을 보일 뿐이라 그 숫자를 옮기지 않음
+      if (previousBounds.min > previousBounds.max) return { ...previous, calendarId };
+      const shownFields = fieldsOf(
+        previousCalendar,
+        clampEpochDay(previous.epochDay ?? restingEpochDay, previousBounds),
+      );
+      const epochDay = nearestEpochDay(nextCalendar, shownFields, boundsFor(nextCalendar, context.constraints));
+      return { ...previous, calendarId, epochDay };
+    });
+
   // Constraint: 마운트 때 값의 역법과 entryCalendar가 달라도 값의 역법을 유지함. prop이 실제로 바뀔 때만 명시적 요청으로 보고 휠의 역법을 바꿈 (계약 §3.3)
   const lastRequestedCalendarIdRef = useRef(props.entryCalendar);
   useEffect(() => {
@@ -168,8 +189,8 @@ export const useWheelDate = (props: UseWheelDateProps): WheelDateApi => {
     if (requested === undefined || requested === lastRequestedCalendarIdRef.current) return;
     // 의도적 변경: React ref 객체는 current 대입으로만 갱신됨
     lastRequestedCalendarIdRef.current = requested;
-    setPosition((previous) => ({ ...previous, calendarId: requested }));
-  }, [props.entryCalendar]);
+    switchCalendar(requested);
+  });
 
   // Constraint: null이면 휠 위치는 두고 공개 값만 비움. 휠에 보이던 날을 사용자가 고른 값처럼 알리지 않음 (preflight 2.12)
   const moveTo = (next: DateString | null): void =>
@@ -190,8 +211,11 @@ export const useWheelDate = (props: UseWheelDateProps): WheelDateApi => {
   // Goal: 연·월을 바꿔 사라진 윤달·30일은 가장 가까운 날로 맞추고, 제약 범위 밖이면 경계로 붙임 (스펙 5.4)
   const selectFields = (nextFields: DateFields): void => {
     if (!hasSelectableDay) return;
-    const epochDay = epochDayOfFields(calendar, constrainDateFields(calendar, nextFields));
-    setPosition({ calendarId: calendar.id, epochDay: clampEpochDay(epochDay, bounds), hasSelection: true });
+    setPosition({
+      calendarId: calendar.id,
+      epochDay: nearestEpochDay(calendar, nextFields, bounds),
+      hasSelection: true,
+    });
   };
 
   // Constraint: 입력 부품은 부모가 거부해도 되돌리지 않음(useValueBridge와 같은 정책). 사용자가 바꾼 역법은 바로 반영하고 알림
@@ -199,7 +223,7 @@ export const useWheelDate = (props: UseWheelDateProps): WheelDateApi => {
     if (calendarId === calendar.id) return;
     // Constraint: 모르는 역법 id는 다음 렌더가 아니라 호출한 곳에서 LunisolarPickerError로 드러나게 함
     findCalendar(settings.calendars, calendarId);
-    setPosition((previous) => ({ ...previous, calendarId }));
+    switchCalendar(calendarId);
     props.onEntryCalendarChange?.(calendarId);
   };
 

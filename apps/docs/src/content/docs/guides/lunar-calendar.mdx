@@ -89,6 +89,25 @@ function UseRegisteredDate({ registered }) {
 
 `usePickerDate` works only inside `hint`. The hint is added to the `aria-describedby` of the field or wheel. _`hint`, `usePickerDate` and `CounterpartDate` were added in 0.5.0._
 
+## Switching the calendar of an entered date
+
+By default a switch keeps the day and writes it in the other calendar. If your users press "Lunar" because they typed a lunar date in the solar field, set `calendarSwitch="keep-numbers"`: the numbers stay and are read in the new calendar.
+
+```tsx
+<DatePicker calendarSwitch="keep-numbers" />
+<WheelDatePicker calendarSwitch="keep-numbers" />
+```
+
+| On screen, then the button pressed | `'keep-day'` (default) | `'keep-numbers'` |
+|---|---|---|
+| Solar 5 May 1990, "Lunar" | Lunar 11 April 1990, `'1990-05-05[u-ca=dangi]'` | Lunar 5 May 1990, `'1990-05-28[u-ca=dangi]'` |
+| Lunar 5 May 1990 in the leap month, "Solar" | Solar 27 June 1990, `'1990-06-27'` | Solar 5 May 1990, `'1990-05-05'` |
+| Solar 31 May 1990, "Lunar" (that lunar month has 30 days) | Lunar 8 May 1990, `'1990-05-31[u-ca=dangi]'` | A field keeps 31 and reports `'invalid-date'`. A wheel moves to day 30. |
+
+With `'keep-numbers'` a wheel also moves to the nearest day it can show when the numbers fall outside `min`, `max` or the [supported range](#supported-range). Half-typed numbers stay in both modes. The same rule applies when your app changes `entryCalendar`, also while a wheel sheet is closed. The solar and lunar buttons inside the calendar popover only change the view while there is a value.
+
+`DateField.Root`, `useDateField` and `useWheelDate` take the same option. _Added in 0.5.0._
+
 ## Leap months and 30th days
 
 - A lunar year has 12 or 13 months. Leap months appear in the month lists only in the years that have them.
