@@ -1211,6 +1211,10 @@
       grid-column: 1 / -1;
       justify-self: start;
     }
+
+    [data-lsp-part="date-picker"][data-calendar] > [data-lsp-part="picker-hint"] {
+      grid-column: 1 / -1;
+    }
   }
 
   [data-lsp-part="date-time-field"] > [data-lsp-part="popover-trigger"] {
