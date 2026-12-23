@@ -1,15 +1,23 @@
-import { type CalendarSystem, calendarIdOf, type DateString, epochDayOf, formatDate } from '@lunisolar-picker/calendar';
+import {
+  type CalendarId,
+  type CalendarSystem,
+  calendarIdOf,
+  type DateString,
+  epochDayOf,
+  formatDate,
+} from '@lunisolar-picker/calendar';
 import {
   boundsFor,
   clampEpochDay,
   type DateConstraints,
   epochDayOfFields,
   findCalendar,
+  invalidBecause,
   type LocaleLabels,
   resolveConstraints,
   VALID,
 } from '@lunisolar-picker/core';
-import { type ReactElement, type Ref, useImperativeHandle, useRef, useState } from 'react';
+import { type ReactElement, type Ref, useEffect, useImperativeHandle, useRef, useState } from 'react';
 import { PART_ATTRIBUTE, partAttributes } from '../contract/data-attributes';
 import {
   HiddenInput,
@@ -34,6 +42,14 @@ import { useFieldRemount } from './use-field-remount';
 import { useInvalidValueReport } from './use-invalid-value-report';
 
 const WHEEL_SELECTOR = `[${PART_ATTRIBUTE}="wheel"]`;
+
+type ClosedSheetCalendarRequestInput = {
+  readonly entryCalendar: CalendarId | undefined;
+  readonly isOpen: boolean;
+  readonly isSheet: boolean;
+  readonly onRequest: (calendarId: CalendarId) => void;
+  readonly value: string | null;
+};
 
 type DraftStartInput = {
   readonly calendars: readonly CalendarSystem[];
@@ -173,6 +189,27 @@ export const WheelDatePicker = (props: WheelDatePickerProps): ReactElement => {
     setOpen(false);
   };
 
+  // Goal: 인라인 휠처럼 같은 날을 앱이 요청한 역법으로 다시 적어 알림. 그 역법이 적을 수 없는 날이면 값을 비우고 이유를 알림 (계약 §3.3)
+  const restateValue = (calendarId: CalendarId): void => {
+    const calendar = settings.calendars.find((candidate) => candidate.id === calendarId);
+    if (parsedValue === null || calendar === undefined || calendarIdOf(parsedValue) === calendarId) return;
+    const restated = formatDate(epochDayOf(parsedValue), calendar);
+    // Constraint: 앱이 같은 갱신에서 시트까지 열었으면 초안이 이미 옛 표기로 시작했으므로 새 표기로 다시 시작함
+    remountField();
+    if (restated.isOk) {
+      changeValue(restated.value, {
+        validity: dateValidityOf({ calendars: settings.calendars, constraints: props, value: restated.value }),
+      });
+    } else changeValue(null, { validity: invalidBecause(['outside-calendar-range']) });
+  };
+  useClosedSheetCalendarRequest({
+    entryCalendar: wheelProps.entryCalendar,
+    isOpen,
+    isSheet,
+    onRequest: restateValue,
+    value: currentValue,
+  });
+
   // Goal: M3 입력 부품과 같은 reset 규칙. 비제어만 마운트 때 기본값(그 역법이 빠졌으면 빈 값)으로 돌아가며 알리고, 제어 값은 부모가 정함 (계약 §3.3 #1)
   // Constraint: 휠은 값이 비어도 보이던 날에 머물므로 다시 마운트해 빈 기본값이면 오늘을 보이게 함
   const resetToDefault = (): void => {
@@ -238,6 +275,7 @@ export const WheelDatePicker = (props: WheelDatePickerProps): ReactElement => {
           triggerRef={triggerRef}
         >
           <SheetWheelDraft
+            key={fieldKey}
             initialValue={parsedValue}
             label={labels.chooseDate}
             labels={labels}
@@ -266,6 +304,27 @@ export const WheelDatePicker = (props: WheelDatePickerProps): ReactElement => {
       />
     </div>
   );
+};
+
+// Goal: 휠이 마운트되지 않은 닫힌 시트에서도 entryCalendar가 실제로 바뀌면 명시적 요청으로 봄. 인라인 휠과 열린 시트의 초안은 useWheelDate가 스스로 처리함
+// Constraint: 앱이 같은 갱신에서 값도 바꾸면 인라인처럼 값의 역법이 이김
+const useClosedSheetCalendarRequest = ({
+  entryCalendar,
+  isOpen,
+  isSheet,
+  onRequest,
+  value,
+}: ClosedSheetCalendarRequestInput): void => {
+  const committedRef = useRef({ entryCalendar, isOpen, value });
+  useEffect(() => {
+    const previous = committedRef.current;
+    // 의도적 변경: React ref 객체는 current 대입으로만 갱신됨
+    committedRef.current = { entryCalendar: entryCalendar ?? previous.entryCalendar, isOpen, value };
+    if (entryCalendar === undefined || entryCalendar === previous.entryCalendar) return;
+    // Constraint: 앱이 같은 갱신에서 시트를 닫으면 초안은 전환을 보지 못한 채 언마운트되므로, 전환 앞뒤로 열려 있을 때만 초안에 맡김
+    const isSeenByDraft = previous.isOpen && isOpen;
+    if (isSheet && !isSeenByDraft && value === previous.value) onRequest(entryCalendar);
+  });
 };
 
 const InlineWheel = ({ labelProps, ref, wheelProps }: InlineWheelProps): ReactElement => {

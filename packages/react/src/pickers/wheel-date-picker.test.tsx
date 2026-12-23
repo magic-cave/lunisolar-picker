@@ -23,7 +23,7 @@ import {
 import { pressKey } from '../testing/press-key';
 import { settleEffects } from '../testing/settle-effects';
 import { waitForSettling } from '../testing/wait-for-settling';
-import { WheelDatePicker } from './index';
+import { WheelDatePicker, type WheelDatePickerProps } from './index';
 
 const CHIP_PLACEHOLDER = '생년월일';
 const FIELD_NAME = 'bornOn';
@@ -39,6 +39,11 @@ const VALID_DETAILS = { validity: { isValid: true, reasons: [] } };
 type MotionInput = {
   readonly column: Element;
   readonly itemNamed: (label: string) => Element;
+};
+
+type LunarPickerProps = Omit<WheelDatePickerProps, 'value'> & {
+  // Goal: 있으면 앱처럼 값을 상태로 들고 알림을 그대로 되돌려 주는 제어 picker가 됨
+  readonly initialValue?: string | undefined;
 };
 
 type SubmittedBirthDate = {
@@ -69,6 +74,22 @@ const ControlledBirthForm = ({ onSubmitBirthDate, onValueChange }: ControlledBir
       />
       <button type="submit">{SUBMIT_LABEL}</button>
     </form>
+  );
+};
+
+const LunarPicker = ({ initialValue, onValueChange, ...props }: LunarPickerProps) => {
+  const [value, setValue] = useState<string | null | undefined>(initialValue);
+  return (
+    <KoreanProvider hasLunar>
+      <WheelDatePicker
+        {...props}
+        value={value}
+        onValueChange={(next, details) => {
+          if (initialValue !== undefined) setValue(next);
+          onValueChange?.(next, details);
+        }}
+      />
+    </KoreanProvider>
   );
 };
 
@@ -539,6 +560,176 @@ describe('WheelDatePicker', () => {
       expect(onValueChange.mock.calls).toEqual([[null, VALID_DETAILS]]);
       expect(hiddenInputNamed(FIELD_NAME).value).toBe('');
     });
+  });
+
+  describe('entry calendar changed by the app', () => {
+    const openWheel = async (screen: Awaited<ReturnType<typeof renderPicker>>): Promise<void> =>
+      openSheet({
+        trigger: screen.getByRole('button', { name: TRIGGER_NAME }),
+        initialFocus: screen.getByRole('spinbutton', { name: ko.labels.year }),
+      });
+    const expectShownDate = async (
+      screen: Awaited<ReturnType<typeof renderPicker>>,
+      [year, month, day]: readonly [string, string, string],
+    ): Promise<void> => {
+      await expect
+        .element(screen.getByRole('spinbutton', { name: ko.labels.year }))
+        .toHaveAttribute('aria-valuetext', year);
+      await expect
+        .element(screen.getByRole('spinbutton', { name: ko.labels.month }))
+        .toHaveAttribute('aria-valuetext', month);
+      await expect
+        .element(screen.getByRole('spinbutton', { name: ko.labels.day }))
+        .toHaveAttribute('aria-valuetext', day);
+    };
+
+    it.each([
+      ['a controlled', { initialValue: '1990-05-05' }],
+      ['an uncontrolled', { defaultValue: '1990-05-05' }],
+    ])('reports %s value of a closed sheet once as the same day and reopens on it', async (_, valueProps) => {
+      const onEntryCalendarChange = vi.fn();
+      const onValueChange = vi.fn();
+      const props = { ...valueProps, onEntryCalendarChange, onValueChange, presentation: 'sheet' } as const;
+      const screen = await render(<LunarPicker {...props} entryCalendar="gregory" />);
+
+      await screen.rerender(<LunarPicker {...props} entryCalendar="dangi" />);
+
+      await expect.poll(() => onValueChange.mock.calls).toEqual([['1990-05-05[u-ca=dangi]', VALID_DETAILS]]);
+      await openWheel(screen);
+      await expectShownDate(screen, ['1990', '4월', '11']);
+      await settleEffects();
+      expect(onValueChange).toHaveBeenCalledTimes(1);
+      expect(onEntryCalendarChange).not.toHaveBeenCalled();
+    });
+
+    it('lets the reopened sheet pick a 30th lunar day', async () => {
+      const onValueChange = vi.fn();
+      const props = { initialValue: '1990-06-21', onValueChange, presentation: 'sheet' } as const;
+      const screen = await render(<LunarPicker {...props} entryCalendar="gregory" />);
+      await screen.rerender(<LunarPicker {...props} entryCalendar="dangi" />);
+      await openWheel(screen);
+      await expectShownDate(screen, ['1990', '5월', '29']);
+
+      pressKey(screen.getByRole('spinbutton', { name: ko.labels.day }).element(), 'ArrowDown');
+      clickNow(screen.getByRole('button', { name: ko.labels.confirm }).element());
+
+      expect(onValueChange.mock.calls.at(-1)).toEqual(['1990-06-22[u-ca=dangi]', VALID_DETAILS]);
+    });
+
+    it.each(['inline', 'sheet'] as const)(
+      'keeps the calendar of the value on mount without reporting it (%s)',
+      async (presentation) => {
+        const onValueChange = vi.fn();
+        const screen = await render(
+          <LunarPicker
+            presentation={presentation}
+            entryCalendar="gregory"
+            initialValue="1990-05-05[u-ca=dangi]"
+            onValueChange={onValueChange}
+          />,
+        );
+
+        if (presentation === 'sheet') await openWheel(screen);
+
+        await expectShownDate(screen, ['1990', '4월', '11']);
+        await settleEffects();
+        expect(onValueChange).not.toHaveBeenCalled();
+      },
+    );
+
+    it('changes only the draft while the sheet is open and reports the new notation on confirm', async () => {
+      const onValueChange = vi.fn();
+      const props = { initialValue: '1990-05-05', onValueChange, presentation: 'sheet' } as const;
+      const screen = await render(<LunarPicker {...props} entryCalendar="gregory" />);
+      await openWheel(screen);
+
+      await screen.rerender(<LunarPicker {...props} entryCalendar="dangi" />);
+
+      await expectShownDate(screen, ['1990', '4월', '11']);
+      await settleEffects();
+      expect(onValueChange).not.toHaveBeenCalled();
+      clickNow(screen.getByRole('button', { name: ko.labels.confirm }).element());
+      await expect.element(screen.getByRole('dialog')).not.toBeInTheDocument();
+      await settleEffects();
+      expect(onValueChange.mock.calls).toEqual([['1990-05-05[u-ca=dangi]', VALID_DETAILS]]);
+    });
+
+    it('opens on the new calendar when the app opens the sheet in the same update', async () => {
+      const onValueChange = vi.fn();
+      const props = { initialValue: '1990-05-05', onValueChange, presentation: 'sheet' } as const;
+      const screen = await render(<LunarPicker {...props} entryCalendar="gregory" open={false} />);
+
+      await screen.rerender(<LunarPicker {...props} entryCalendar="dangi" open />);
+
+      await expectShownDate(screen, ['1990', '4월', '11']);
+      await settleEffects();
+      expect(onValueChange.mock.calls).toEqual([['1990-05-05[u-ca=dangi]', VALID_DETAILS]]);
+    });
+
+    it('reports the day in the new calendar when the app closes the sheet in the same update', async () => {
+      const onValueChange = vi.fn();
+      const props = { initialValue: '1990-05-05', onValueChange, presentation: 'sheet' } as const;
+      const screen = await render(<LunarPicker {...props} entryCalendar="gregory" open />);
+      await expectShownDate(screen, ['1990', '5월', '5']);
+
+      await screen.rerender(<LunarPicker {...props} entryCalendar="dangi" open={false} />);
+
+      await settleEffects();
+      expect(onValueChange.mock.calls).toEqual([['1990-05-05[u-ca=dangi]', VALID_DETAILS]]);
+    });
+
+    it.each(['inline', 'sheet'] as const)(
+      'keeps the value the app supplies together with another entry calendar (%s)',
+      async (presentation) => {
+        const onValueChange = vi.fn();
+        const pickerWith = (value: string, entryCalendar: 'dangi' | 'gregory') => (
+          <KoreanProvider hasLunar>
+            <WheelDatePicker
+              name={FIELD_NAME}
+              presentation={presentation}
+              entryCalendar={entryCalendar}
+              value={value}
+              onValueChange={onValueChange}
+            />
+          </KoreanProvider>
+        );
+        const screen = await render(pickerWith('1990-05-05', 'gregory'));
+
+        await screen.rerender(pickerWith('1991-05-05', 'dangi'));
+
+        await settleEffects();
+        expect(onValueChange).not.toHaveBeenCalled();
+        expect(hiddenInputNamed(FIELD_NAME).value).toBe('1991-05-05');
+      },
+    );
+
+    it.each(['inline', 'sheet'] as const)('reports nothing while the value is empty (%s)', async (presentation) => {
+      const onValueChange = vi.fn();
+      const props = { onValueChange, presentation } as const;
+      const screen = await render(<LunarPicker {...props} entryCalendar="gregory" />);
+
+      await screen.rerender(<LunarPicker {...props} entryCalendar="dangi" />);
+
+      if (presentation === 'sheet') await openWheel(screen);
+      await expectShownDate(screen, ['2026', '9월', '4']);
+      await settleEffects();
+      expect(onValueChange).not.toHaveBeenCalled();
+    });
+
+    it.each(['inline', 'sheet'] as const)(
+      'reports null and the reason when the new calendar cannot express the day (%s)',
+      async (presentation) => {
+        const onValueChange = vi.fn();
+        const props = { initialValue: '2060-05-05', onValueChange, presentation } as const;
+        const screen = await render(<LunarPicker {...props} entryCalendar="gregory" />);
+
+        await screen.rerender(<LunarPicker {...props} entryCalendar="dangi" />);
+
+        await expect
+          .poll(() => onValueChange.mock.calls)
+          .toEqual([[null, { validity: { isValid: false, reasons: ['outside-calendar-range'] } }]]);
+      },
+    );
   });
 
   describe('form', () => {

@@ -80,6 +80,7 @@ type JoinRoomDialogProps = {
 
 type LunarToggleWheelProps = {
   readonly onValueChange: (value: string | null) => void;
+  readonly presentation: 'inline' | 'sheet';
 };
 
 type RecentDaysPresetsProps = {
@@ -266,7 +267,7 @@ const JoinRoomDialog = ({ onSubmitBirth }: JoinRoomDialogProps): ReactElement =>
 };
 
 // Goal: saju-pictures의 양력·음력 전환은 앱이 그린 버튼이 entryCalendar를 바꿔 휠 역법을 바꿈
-const LunarToggleWheel = ({ onValueChange }: LunarToggleWheelProps): ReactElement => {
+const LunarToggleWheel = ({ onValueChange, presentation }: LunarToggleWheelProps): ReactElement => {
   const [isLunar, setLunar] = useState(false);
   const [birthDate, setBirthDate] = useState<string | null>('1990-06-22');
   return (
@@ -276,6 +277,7 @@ const LunarToggleWheel = ({ onValueChange }: LunarToggleWheelProps): ReactElemen
       </button>
       <WheelDatePicker
         aria-label={BIRTH_DATE_LABEL}
+        presentation={presentation}
         entryCalendar={isLunar ? 'dangi' : 'gregory'}
         value={birthDate}
         onValueChange={(next) => {
@@ -696,7 +698,7 @@ describe('consumer parity', () => {
 
     it('switches the inline wheel to lunar from an app toggle and keeps the same birth date', async () => {
       const onValueChange = vi.fn();
-      const screen = await renderInLunarApp(<LunarToggleWheel onValueChange={onValueChange} />);
+      const screen = await renderInLunarApp(<LunarToggleWheel presentation="inline" onValueChange={onValueChange} />);
       await expect
         .element(screen.getByRole('spinbutton', { name: ko.labels.month }))
         .toHaveAttribute('aria-valuetext', '6월');
@@ -710,6 +712,30 @@ describe('consumer parity', () => {
       await expect
         .element(screen.getByRole('spinbutton', { name: ko.labels.day }))
         .toHaveAttribute('aria-valuetext', '30');
+    });
+
+    it('switches a closed sheet wheel to lunar from an app toggle and reopens it on the same birth date', async () => {
+      const onValueChange = vi.fn();
+      const screen = await renderInLunarApp(<LunarToggleWheel presentation="sheet" onValueChange={onValueChange} />);
+      const monthColumn = screen.getByRole('spinbutton', { name: ko.labels.month });
+      const dayColumn = screen.getByRole('spinbutton', { name: ko.labels.day });
+
+      await screen.getByRole('button', { name: LUNAR_TOGGLE_LABEL }).click();
+
+      await expect.poll(() => onValueChange.mock.calls).toEqual([['1990-06-22[u-ca=dangi]']]);
+      await openSheet({
+        trigger: screen.getByRole('button', { name: endsWith(BIRTH_DATE_LABEL) }),
+        initialFocus: screen.getByRole('spinbutton', { name: ko.labels.year }),
+      });
+      await expect.element(monthColumn).toHaveAttribute('aria-valuetext', '5월');
+      await expect.element(dayColumn).toHaveAttribute('aria-valuetext', '30');
+      await focusDirectly(monthColumn);
+      await userEvent.keyboard('{ArrowDown}');
+      await expect.element(monthColumn).toHaveAttribute('aria-valuetext', '윤5월');
+      await pressWithKeyboard(screen.getByRole('button', { name: ko.labels.confirm }));
+      await expect
+        .poll(() => onValueChange.mock.calls)
+        .toEqual([['1990-06-22[u-ca=dangi]'], ['1990-07-21[u-ca=dangi]']]);
     });
   });
 
