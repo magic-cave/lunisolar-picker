@@ -71,7 +71,7 @@ module.exports = {
       to: {
         dependencyTypes: ['npm', 'npm-dev', 'npm-optional', 'npm-peer', 'npm-no-pkg', 'npm-unknown'],
         pathNot:
-          'node_modules/(react|react-dom|@floating-ui/react-dom|@lunisolar-picker/(core|calendar))(/|$)|^packages/(core|calendar)/',
+          'node_modules/(react|react-dom|@floating-ui/dom|@lunisolar-picker/(core|calendar))(/|$)|^packages/(core|calendar)/',
       },
     },
     {

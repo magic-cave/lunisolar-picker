@@ -68,7 +68,7 @@
     "react-dom": "^19.0.0"
   },
   "dependencies": {
-    "@floating-ui/react-dom": "2.1.9",
+    "@floating-ui/dom": "1.8.0",
     "@lunisolar-picker/calendar": "workspace:*",
     "@lunisolar-picker/core": "workspace:*"
   },

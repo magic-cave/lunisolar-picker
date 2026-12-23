@@ -1,4 +1,4 @@
-import { autoUpdate, flip, offset, type Placement, shift, size, useFloating } from '@floating-ui/react-dom';
+import type { Placement } from '@floating-ui/dom';
 import {
   type ButtonHTMLAttributes,
   type CSSProperties,
@@ -16,10 +16,7 @@ import { focusInitialElement, trapTabKey } from '../focus/focusable-elements';
 import { useControllableState } from '../utilities/use-controllable-state';
 import { useLatestRef } from '../utilities/use-latest-ref';
 import { useMergedRefs } from '../utilities/use-merged-refs';
-
-const MIN_POPOVER_SIZE_PIXELS = 160;
-const POPOVER_OFFSET_PIXELS = 8;
-const VIEWPORT_PADDING_PIXELS = 8;
+import { useFloatingPosition } from './use-floating-position';
 
 export interface PopoverApi {
   readonly isOpen: boolean;
@@ -54,30 +51,10 @@ export const usePopover = ({
   const triggerRef = useRef<HTMLButtonElement | null>(null);
   const contentRef = useRef<HTMLDivElement | null>(null);
   const [contentElement, setContentElement] = useState<HTMLDivElement | null>(null);
-  const { refs, floatingStyles } = useFloating({
-    open: isOpen,
-    placement,
-    strategy: 'fixed',
-    middleware: [
-      offset(POPOVER_OFFSET_PIXELS),
-      flip({ padding: VIEWPORT_PADDING_PIXELS }),
-      shift({ padding: VIEWPORT_PADDING_PIXELS }),
-      // Goal: 두 달 달력처럼 넓은 콘텐츠도 화면 밖으로 나가지 않게, 남은 폭·높이를 테마가 max-size로 쓰도록 넘김
-      size({
-        padding: VIEWPORT_PADDING_PIXELS,
-        apply: ({ availableWidth, availableHeight, elements }) => {
-          // Constraint: 기준 요소가 화면 끝에 걸리면 남은 크기가 0 이하로 오므로 쓸 수 있는 최소 크기를 둠
-          const width = Math.max(availableWidth, MIN_POPOVER_SIZE_PIXELS);
-          const height = Math.max(availableHeight, MIN_POPOVER_SIZE_PIXELS);
-          elements.floating.style.setProperty('--lsp-popover-available-width', `${width}px`);
-          elements.floating.style.setProperty('--lsp-popover-available-height', `${height}px`);
-        },
-      }),
-    ],
-    whileElementsMounted: autoUpdate,
-  });
-  const triggerRefCallback = useMergedRefs<HTMLButtonElement>(triggerRef, refs.setReference);
-  const contentRefCallback = useMergedRefs<HTMLDivElement>(contentRef, refs.setFloating, setContentElement);
+  const [triggerElement, setTriggerElement] = useState<HTMLButtonElement | null>(null);
+  const floatingStyles = useFloatingPosition({ content: contentElement, placement, trigger: triggerElement });
+  const triggerRefCallback = useMergedRefs<HTMLButtonElement>(triggerRef, setTriggerElement);
+  const contentRefCallback = useMergedRefs<HTMLDivElement>(contentRef, setContentElement);
 
   const isOpenRef = useLatestRef(isOpen);
 
