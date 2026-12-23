@@ -1,10 +1,12 @@
 import { en } from '@lunisolar-picker/core/locales/en';
 import { ko } from '@lunisolar-picker/core/locales/ko';
-import { createRef, type ReactElement } from 'react';
+import { createRef, type FormEvent, type ReactElement, useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
+import { clickNow } from '../testing/click-now';
 import { clickToFocus } from '../testing/click-to-focus';
+import { dispatchMousePointer } from '../testing/dispatch-mouse-pointer';
 import { expectNoAxeViolations } from '../testing/expect-accessible';
 import { focusDirectly } from '../testing/focus-directly';
 import { focusOnce } from '../testing/focus-once';
@@ -18,16 +20,62 @@ import {
   pressWithKeyboard,
   renderChipTrigger,
 } from '../testing/picker-fixture';
+import { pressKey } from '../testing/press-key';
 import { settleEffects } from '../testing/settle-effects';
+import { waitForSettling } from '../testing/wait-for-settling';
 import { WheelDatePicker } from './index';
 
 const CHIP_PLACEHOLDER = '생년월일';
 const FIELD_NAME = 'bornOn';
+// Goal: 속도 계산에 쓰이는 이벤트 간격을 만들어 놓은 뒤에도 관성으로 굴러가게 함
+const FLICK_MILLISECONDS = 30;
 const FORM_LABEL = '가입 정보';
 const OUTSIDE_BUTTON_LABEL = '바깥';
+const SUBMIT_LABEL = '저장';
 // Goal: 시트 트리거 이름은 "보이는 값 + 동작 라벨"이므로 동작 라벨로 끝나는지로 찾음
 const TRIGGER_NAME = endsWith(ko.labels.chooseDate);
 const VALID_DETAILS = { validity: { isValid: true, reasons: [] } };
+
+type MotionInput = {
+  readonly column: Element;
+  readonly itemNamed: (label: string) => Element;
+};
+
+type SubmittedBirthDate = {
+  readonly formValue: FormDataEntryValue | null;
+  readonly stateValue: string | null;
+};
+
+type ControlledBirthFormProps = {
+  readonly onSubmitBirthDate: (submitted: SubmittedBirthDate) => void;
+  readonly onValueChange?: ((value: string | null) => void) | undefined;
+};
+
+const ControlledBirthForm = ({ onSubmitBirthDate, onValueChange }: ControlledBirthFormProps) => {
+  const [bornOn, setBornOn] = useState<string | null>('1990-03-15');
+  const submitBirthDate = (event: FormEvent<HTMLFormElement>): void => {
+    event.preventDefault();
+    onSubmitBirthDate({ formValue: new FormData(event.currentTarget).get(FIELD_NAME), stateValue: bornOn });
+  };
+  return (
+    <form aria-label={FORM_LABEL} onSubmit={submitBirthDate}>
+      <WheelDatePicker
+        name={FIELD_NAME}
+        value={bornOn}
+        onValueChange={(next) => {
+          setBornOn(next);
+          onValueChange?.(next);
+        }}
+      />
+      <button type="submit">{SUBMIT_LABEL}</button>
+    </form>
+  );
+};
+
+const itemHeightOf = (item: Element): number => {
+  if (!(item instanceof HTMLElement)) throw new Error('wheel item is not an HTML element');
+  return item.offsetHeight;
+};
 
 const renderPicker = (element: ReactElement) => render(<KoreanProvider>{element}</KoreanProvider>);
 
@@ -226,6 +274,141 @@ describe('WheelDatePicker', () => {
       expect(onValueChange).not.toHaveBeenCalled();
     });
 
+    describe('while a column still moves', () => {
+      const openMovingSheet = async (screen: Awaited<ReturnType<typeof renderPicker>>) => {
+        await openSheet({
+          trigger: screen.getByRole('button', { name: TRIGGER_NAME }),
+          initialFocus: screen.getByRole('spinbutton', { name: ko.labels.year }),
+        });
+        return {
+          month: screen.getByRole('spinbutton', { name: ko.labels.month }).element(),
+          year: screen.getByRole('spinbutton', { name: ko.labels.year }).element(),
+        };
+      };
+
+      it.each([
+        ['an arrow key', '1989-03-15', ({ column }: MotionInput) => pressKey(column, 'ArrowUp')],
+        ['PageDown', '1995-03-15', ({ column }: MotionInput) => pressKey(column, 'PageDown')],
+        [
+          'typed digits',
+          '1950-03-15',
+          ({ column }: MotionInput) => {
+            for (const digit of '1950') pressKey(column, digit);
+          },
+        ],
+        [
+          'a tapped item',
+          '1992-03-15',
+          ({ itemNamed }: MotionInput) => {
+            dispatchMousePointer(itemNamed('1992'), 'pointerdown', { button: 0, buttons: 1, clientY: 0 });
+            dispatchMousePointer(document, 'pointerup', { clientY: 0 });
+          },
+        ],
+        [
+          'the mouse wheel',
+          '1993-03-15',
+          ({ column, itemNamed }: MotionInput) =>
+            column.dispatchEvent(
+              new WheelEvent('wheel', { bubbles: true, cancelable: true, deltaY: itemHeightOf(itemNamed('1990')) * 3 }),
+            ),
+        ],
+      ])('confirms the item the year column is heading to after %s', async (_, expected, move) => {
+        const onValueChange = vi.fn();
+        const screen = await renderPicker(
+          <WheelDatePicker presentation="sheet" defaultValue="1990-03-15" onValueChange={onValueChange} />,
+        );
+        const { year } = await openMovingSheet(screen);
+
+        move({ column: year, itemNamed: (label) => screen.getByText(label).element() });
+        clickNow(screen.getByRole('button', { name: ko.labels.confirm }).element());
+
+        expect(onValueChange.mock.calls).toEqual([[expected, VALID_DETAILS]]);
+        await expect.element(screen.getByRole('dialog')).not.toBeInTheDocument();
+        await waitForSettling();
+        expect(onValueChange).toHaveBeenCalledTimes(1);
+      });
+
+      it('confirms where a flicked column is heading instead of where it was released', async () => {
+        const onValueChange = vi.fn();
+        const screen = await renderPicker(
+          <WheelDatePicker presentation="sheet" defaultValue="1990-03-15" onValueChange={onValueChange} />,
+        );
+        await openMovingSheet(screen);
+        const item = screen.getByText('1990').element();
+        const itemHeight = itemHeightOf(item);
+
+        dispatchMousePointer(item, 'pointerdown', { button: 0, buttons: 1, clientY: 0 });
+        await new Promise((resolve) => setTimeout(resolve, FLICK_MILLISECONDS));
+        dispatchMousePointer(document, 'pointermove', { buttons: 1, clientY: -itemHeight * 3 });
+        dispatchMousePointer(document, 'pointerup', { clientY: -itemHeight * 3 });
+        clickNow(screen.getByRole('button', { name: ko.labels.confirm }).element());
+
+        // Constraint: 관성이 가는 거리는 실제 이벤트 간격에 달려 있어 연도를 고정하지 못함. 놓은 자리(1993)를 지나야 함
+        expect(onValueChange).toHaveBeenCalledTimes(1);
+        expect(Number.parseInt(onValueChange.mock.calls[0]?.[0], 10)).toBeGreaterThan(1993);
+      });
+
+      it('keeps both turns when the year and month columns move together', async () => {
+        const onValueChange = vi.fn();
+        const screen = await renderPicker(
+          <WheelDatePicker presentation="sheet" defaultValue="1990-03-15" onValueChange={onValueChange} />,
+        );
+        const { month, year } = await openMovingSheet(screen);
+
+        pressKey(year, 'ArrowUp');
+        pressKey(month, 'ArrowDown');
+        clickNow(screen.getByRole('button', { name: ko.labels.confirm }).element());
+
+        expect(onValueChange.mock.calls).toEqual([['1989-04-15', VALID_DETAILS]]);
+      });
+
+      // Constraint: 음력 1990년에는 윤5월이 있고 1989년에는 없어, 연도가 먼저 바뀌면 같은 자리의 달이 한 달 밀림
+      it.each([
+        ['6월', 2, '1989-07-17[u-ca=dangi]'],
+        ['윤5월, which the new year lacks, as 5월', 1, '1989-06-18[u-ca=dangi]'],
+      ])('keeps the lunar month %s when the year moves to one with other months', async (_, monthSteps, expected) => {
+        const onValueChange = vi.fn();
+        const screen = await render(
+          <KoreanProvider hasLunar>
+            <WheelDatePicker presentation="sheet" defaultValue="1990-06-07[u-ca=dangi]" onValueChange={onValueChange} />
+          </KoreanProvider>,
+        );
+        const { month, year } = await openMovingSheet(screen);
+
+        pressKey(year, 'ArrowUp');
+        for (let step = 0; step < monthSteps; step += 1) pressKey(month, 'ArrowDown');
+        clickNow(screen.getByRole('button', { name: ko.labels.confirm }).element());
+
+        expect(onValueChange.mock.calls).toEqual([[expected, VALID_DETAILS]]);
+      });
+
+      it.each([
+        [
+          'cancel',
+          (screen: Awaited<ReturnType<typeof renderPicker>>) =>
+            clickNow(screen.getByRole('button', { name: ko.labels.cancel }).element()),
+        ],
+        [
+          'the backdrop',
+          () => clickNow(document.querySelector('[data-lsp-part="sheet-backdrop"]') ?? document.documentElement),
+        ],
+        ['Escape', () => pressKey(document.body, 'Escape')],
+      ])('keeps the value when closed with %s', async (_, close) => {
+        const onValueChange = vi.fn();
+        const screen = await renderPicker(
+          <WheelDatePicker presentation="sheet" defaultValue="1990-03-15" onValueChange={onValueChange} />,
+        );
+        const { year } = await openMovingSheet(screen);
+
+        pressKey(year, 'ArrowUp');
+        close(screen);
+
+        await expect.element(screen.getByRole('dialog')).not.toBeInTheDocument();
+        await waitForSettling();
+        expect(onValueChange).not.toHaveBeenCalled();
+      });
+    });
+
     it('shows the value in the trigger with the given separator', async () => {
       const screen = await renderPicker(
         <WheelDatePicker presentation="sheet" defaultValue="1990-03-15" separator="-" />,
@@ -400,6 +583,35 @@ describe('WheelDatePicker', () => {
       await expect.element(screen.getByRole('spinbutton', { name: ko.labels.year })).toBeVisible();
 
       expect(inputsNamed(FIELD_NAME).map((input) => input.value)).toEqual(['1990-03-15']);
+    });
+
+    it.each([
+      [
+        'the submit button',
+        (screen: Awaited<ReturnType<typeof renderPicker>>) =>
+          clickNow(screen.getByRole('button', { name: SUBMIT_LABEL }).element()),
+      ],
+      [
+        'requestSubmit()',
+        (screen: Awaited<ReturnType<typeof renderPicker>>) =>
+          formElementOf(screen.getByRole('form', { name: FORM_LABEL })).requestSubmit(),
+      ],
+    ])('submits the dates moving columns are heading to through %s', async (_, submit) => {
+      const onSubmitBirthDate = vi.fn();
+      const onValueChange = vi.fn();
+      const screen = await renderPicker(
+        <ControlledBirthForm onSubmitBirthDate={onSubmitBirthDate} onValueChange={onValueChange} />,
+      );
+
+      pressKey(screen.getByRole('spinbutton', { name: ko.labels.year }).element(), 'ArrowUp');
+      pressKey(screen.getByRole('spinbutton', { name: ko.labels.month }).element(), 'ArrowDown');
+      submit(screen);
+
+      expect(onSubmitBirthDate.mock.calls).toEqual([[{ formValue: '1989-04-15', stateValue: '1989-04-15' }]]);
+      const reportedBeforeSettling = onValueChange.mock.calls.length;
+      await waitForSettling();
+      expect(onValueChange).toHaveBeenCalledTimes(reportedBeforeSettling);
+      expect(hiddenInputNamed(FIELD_NAME).value).toBe('1989-04-15');
     });
 
     it('blocks submission while required and empty and hands validation focus to the wheel', async () => {

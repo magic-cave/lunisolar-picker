@@ -8,6 +8,7 @@ import {
   type RefObject,
   useCallback,
   useEffect,
+  useReducer,
   useRef,
   useState,
 } from 'react';
@@ -15,8 +16,10 @@ import { flushSync } from 'react-dom';
 import { type DataAttributeProps, PART_ATTRIBUTE, partAttributes } from '../contract/data-attributes';
 import { useStoreInstance } from '../store/use-store-instance';
 import { useLatestRef } from '../utilities/use-latest-ref';
+import { useEarlyCommit } from './use-early-commit';
 import { useWheelMotion, WHEEL_POSITION_PROPERTY } from './use-wheel-motion';
 import {
+  carriedIndex,
   clampPosition,
   nearestEnabledIndex,
   normalizeWheelDelta,
@@ -138,6 +141,10 @@ export const useWheel = <Value>(props: UseWheelProps<Value>): WheelApi => {
   const settleTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const typeaheadTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const detachWheelRef = useRef<(() => void) | null>(null);
+  // Goal: 움직이기 시작할 때의 항목. 다른 열이 먼저 확정되어 항목이 바뀌어도 향하던 값을 찾게 함
+  const movingOptionsRef = useRef(props.options);
+  const [, renderAgain] = useReducer((count: number) => count + 1, 0);
+  const earlyCommit = useEarlyCommit({ columnRef, onCommitRequest: () => commitMovingTarget() });
 
   useEffect(() => {
     send({ type: 'options.replace', options: props.options, preferredValue: props.value });
@@ -154,8 +161,10 @@ export const useWheel = <Value>(props: UseWheelProps<Value>): WheelApi => {
 
   // Goal: 숫자 입력 확정을 기다리는 사이 열이 비활성·읽기 전용이 되면 그 값을 확정하지 않음
   useEffect(() => {
-    if (!canChange) clearTimeout(typeaheadTimerRef.current);
-  }, [canChange]);
+    if (canChange) return;
+    clearTimeout(typeaheadTimerRef.current);
+    earlyCommit.stop();
+  }, [canChange, earlyCommit]);
 
   // Goal: 위치가 그려진 창 중심에서 RECENTER_DISTANCE 넘게 벗어날 때만 다시 그림(항목 10개당 최대 한 번)
   // Constraint: 한 프레임에 수백 항목을 건너는 관성·Home/End에서도 그 프레임에 보이는 항목이 DOM에 있도록 바로 그림
@@ -167,9 +176,16 @@ export const useWheel = <Value>(props: UseWheelProps<Value>): WheelApi => {
     flushSync(() => setRenderCenter(center));
   }, []);
 
+  const startMoving = useCallback(() => {
+    // 의도적 변경: React ref 객체는 current 대입으로만 갱신됨
+    movingOptionsRef.current = latest.current.props.options;
+    earlyCommit.start();
+  }, [earlyCommit, latest]);
+
   const commitIndex = useCallback(
     (index: number) => {
       const { props: currentProps, state: currentState } = latest.current;
+      earlyCommit.stop();
       // 의도적 변경: React ref 객체는 current 대입으로만 갱신됨
       isInteractingRef.current = false;
       // 의도적 변경: React ref 객체는 current 대입으로만 갱신됨
@@ -186,11 +202,32 @@ export const useWheel = <Value>(props: UseWheelProps<Value>): WheelApi => {
       send({ type: 'option.select', index });
       currentProps.onValueChange(option.value);
     },
-    [latest, motion, recenterRenderWindow, send],
+    [earlyCommit, latest, motion, recenterRenderWindow, send],
   );
+
+  // Goal: 정착을 기다리지 않고 지금 향하는 항목을 확정함. 돌아가면 앱의 상태와 숨은 입력까지 새 값임
+  const commitMovingTarget = (): void => {
+    clearTimeout(settleTimerRef.current);
+    clearTimeout(typeaheadTimerRef.current);
+    motion.stop();
+    // 의도적 변경: React ref 객체는 current 대입으로만 갱신됨
+    gestureRef.current = null;
+    const targetIndex = carriedIndex({
+      index: settlingIndexRef.current ?? nearestEnabledIndex(movingOptionsRef.current, motion.positionRef.current),
+      isEqual: props.isEqual ?? Object.is,
+      options: latest.current.props.options,
+      previousOptions: movingOptionsRef.current,
+    });
+    motion.setPosition(targetIndex);
+    recenterRenderWindow(targetIndex);
+    flushSync(() => commitIndex(targetIndex));
+    // Constraint: useValueBridge는 이펙트에서 값을 알리므로 앱의 setState는 위 flushSync에 들지 못하고 밀림. 동기 갱신을 한 번 더 내면 React가 밀린 갱신까지 함께 그림
+    flushSync(renderAgain);
+  };
 
   const settleAt = useCallback(
     (position: number, durationMilliseconds?: number) => {
+      startMoving();
       clearTimeout(typeaheadTimerRef.current);
       const targetIndex = nearestEnabledIndex(latest.current.props.options, position);
       // 의도적 변경: React ref 객체는 current 대입으로만 갱신됨
@@ -202,7 +239,7 @@ export const useWheel = <Value>(props: UseWheelProps<Value>): WheelApi => {
         target: targetIndex,
       });
     },
-    [latest, motion, commitIndex, recenterRenderWindow],
+    [latest, motion, commitIndex, recenterRenderWindow, startMoving],
   );
 
   // Goal: 값이 밖에서 바뀌면(제어 값·항목 교체) 위치를 선택된 항목에 맞춤. 사용자가 움직이는 중이거나 정착 중이면 건드리지 않음
@@ -217,9 +254,12 @@ export const useWheel = <Value>(props: UseWheelProps<Value>): WheelApi => {
   const wheelHandlers = useLatestRef<NativeWheelHandlers>({
     canChange,
     onWheel: (deltaPixels) => {
+      startMoving();
       clearTimeout(typeaheadTimerRef.current);
       // 의도적 변경: React ref 객체는 current 대입으로만 갱신됨
       isInteractingRef.current = true;
+      // 의도적 변경: React ref 객체는 current 대입으로만 갱신됨
+      settlingIndexRef.current = null;
       motion.stop();
       const nextPosition = clampPosition(
         motion.positionRef.current + deltaPixels / motion.readItemSize(),
@@ -287,10 +327,13 @@ export const useWheel = <Value>(props: UseWheelProps<Value>): WheelApi => {
 
   const onPointerDown = (event: PointerEvent<HTMLDivElement>): void => {
     if (!canChange || (event.pointerType === 'mouse' && event.button !== 0)) return;
+    startMoving();
     clearTimeout(typeaheadTimerRef.current);
     motion.stop();
     // 의도적 변경: React ref 객체는 current 대입으로만 갱신됨
     isInteractingRef.current = true;
+    // 의도적 변경: React ref 객체는 current 대입으로만 갱신됨
+    settlingIndexRef.current = null;
     // 의도적 변경: React ref 객체는 current 대입으로만 갱신됨
     gestureRef.current = {
       isDragging: false,
@@ -318,6 +361,7 @@ export const useWheel = <Value>(props: UseWheelProps<Value>): WheelApi => {
   };
 
   const previewTypedOption = (index: number): void => {
+    startMoving();
     clearTimeout(typeaheadTimerRef.current);
     // 의도적 변경: React ref 객체는 current 대입으로만 갱신됨
     settlingIndexRef.current = index;

@@ -10,6 +10,13 @@ const DOM_DELTA_LINE = 1;
 const DOM_DELTA_PAGE = 2;
 const LINE_HEIGHT_PIXELS = 16;
 
+export type CarriedIndexInput<Value> = {
+  readonly index: number;
+  readonly isEqual: (first: Value, second: Value) => boolean;
+  readonly options: readonly ColumnOption<Value>[];
+  readonly previousOptions: readonly ColumnOption<Value>[];
+};
+
 export type ReleaseInput = {
   readonly itemCount: number;
   readonly itemSize: number;
@@ -30,6 +37,17 @@ export const nearestEnabledIndex = <Value>(options: readonly ColumnOption<Value>
     if (options[clampedIndex + distance]?.isDisabled === false) return clampedIndex + distance;
   }
   return clampedIndex;
+};
+
+// Goal: 다른 열이 먼저 확정되어 항목이 바뀌어도 순번이 아니라 향하던 값을 따라감. 음력 1990년(윤5월 있음)의 6월이 1989년에서 7월로 밀리지 않게 함
+// Constraint: 그 값이 사라졌거나 비활성이면(윤달·30일·제약 밖) 바로 앞 항목부터 거슬러 올라가 남아 있는 값을 고름
+export const carriedIndex = <Value>({ index, isEqual, options, previousOptions }: CarriedIndexInput<Value>): number => {
+  if (options === previousOptions) return index;
+  for (const previous of previousOptions.slice(0, index + 1).reverse()) {
+    const match = options.findIndex((option) => !option.isDisabled && isEqual(option.value, previous.value));
+    if (match !== -1) return match;
+  }
+  return nearestEnabledIndex(options, index);
 };
 
 // Goal: 마우스 휠은 줄 단위, 트랙패드는 픽셀 단위로 보냄. 브라우저마다 다른 deltaMode를 픽셀로 맞춤 (스펙 10.3)

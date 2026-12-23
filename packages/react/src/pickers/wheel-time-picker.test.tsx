@@ -4,11 +4,13 @@ import { createRef, type ReactElement } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
+import { clickNow } from '../testing/click-now';
 import { expectNoAxeViolations } from '../testing/expect-accessible';
 import { focusDirectly } from '../testing/focus-directly';
 import { formElementOf } from '../testing/form-element';
 import { KoreanProvider } from '../testing/korean-fixture';
 import { endsWith, hiddenInputNamed, openSheet, pressWithKeyboard } from '../testing/picker-fixture';
+import { pressKey } from '../testing/press-key';
 import { settleEffects } from '../testing/settle-effects';
 import { WheelTimePicker } from './index';
 
@@ -90,6 +92,18 @@ describe('WheelTimePicker', () => {
 
       expect(onValueChange.mock.calls).toEqual([['10:30', VALID_DETAILS]]);
       await expect.element(screen.getByRole('dialog')).not.toBeInTheDocument();
+    });
+
+    it('commits the time both columns are heading to when confirmed while they move', async () => {
+      const onValueChange = vi.fn();
+      const screen = await renderPicker(<WheelTimePicker presentation="sheet" onValueChange={onValueChange} />);
+
+      await openTimeSheet(screen);
+      pressKey(screen.getByRole('spinbutton', { name: ko.labels.hour }).element(), 'ArrowUp');
+      pressKey(screen.getByRole('spinbutton', { name: ko.labels.minute }).element(), 'PageDown');
+      clickNow(screen.getByRole('button', { name: ko.labels.confirm }).element());
+
+      expect(onValueChange.mock.calls).toEqual([['11:05', VALID_DETAILS]]);
     });
 
     it('commits 12:00 when confirming an empty value without turning', async () => {

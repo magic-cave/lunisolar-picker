@@ -1,12 +1,15 @@
 import type { ColumnOption } from '@lunisolar-picker/core';
 import { useState } from 'react';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import { userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
+import { clickNow } from '../testing/click-now';
 import { dispatchMousePointer } from '../testing/dispatch-mouse-pointer';
 import { expectNoAxeViolations } from '../testing/expect-accessible';
 import { focusOnce } from '../testing/focus-once';
+import { pressKey } from '../testing/press-key';
 import { settleEffects } from '../testing/settle-effects';
+import { waitForSettling } from '../testing/wait-for-settling';
 import * as Wheel from './parts';
 import { useWheel } from './use-wheel';
 import { WHEEL_POSITION_PROPERTY } from './use-wheel-motion';
@@ -20,6 +23,11 @@ type WheelProbeProps = {
   readonly label: string;
   readonly onValueChange: (value: number) => void;
   readonly options: readonly ColumnOption<number>[];
+};
+
+type SavableYearWheelProps = {
+  readonly onSave?: ((value: number) => void) | undefined;
+  readonly onValueChange?: ((value: number) => void) | undefined;
 };
 
 const years = Array.from({ length: 9999 }, (_, index) => ({
@@ -135,6 +143,55 @@ const InlineRefYearWheel = ({ onValueChange }: { readonly onValueChange: (value:
   );
 };
 
+// Goal: 앱이 휠 부품과 자기 저장 버튼을 함께 둔 화면. 저장은 지금 확정된 값을 읽음
+const SavableYearWheel = ({ onSave, onValueChange }: SavableYearWheelProps) => {
+  const [value, setValue] = useState(1990);
+  return (
+    <section aria-label="Card">
+      <Wheel.Root aria-label="Year">
+        <Wheel.Column
+          label="Year"
+          options={years}
+          value={value}
+          onValueChange={(next) => {
+            setValue(next);
+            onValueChange?.(next);
+          }}
+        />
+      </Wheel.Root>
+      <button type="button" onClick={() => onSave?.(value)}>
+        Save
+      </button>
+    </section>
+  );
+};
+
+// Goal: 지금 문서에 남아 있는 캡처 단계 click·submit 리스너 수를 셈
+const trackCommitListeners = (): (() => number) => {
+  const active = new Set<unknown>();
+  const add = document.addEventListener.bind(document);
+  const remove = document.removeEventListener.bind(document);
+  const isCommitListener = (type: string, options: unknown): boolean =>
+    (type === 'click' || type === 'submit') && options === true;
+  const addSpy = vi
+    .spyOn(document, 'addEventListener')
+    .mockImplementation((type: string, listener: EventListenerOrEventListenerObject, options?: unknown) => {
+      if (isCommitListener(type, options)) active.add(listener);
+      add(type, listener, options === true);
+    });
+  const removeSpy = vi
+    .spyOn(document, 'removeEventListener')
+    .mockImplementation((type: string, listener: EventListenerOrEventListenerObject, options?: unknown) => {
+      if (isCommitListener(type, options)) active.delete(listener);
+      remove(type, listener, options === true);
+    });
+  onTestFinished(() => {
+    addSpy.mockRestore();
+    removeSpy.mockRestore();
+  });
+  return () => active.size;
+};
+
 const nextFrame = (): Promise<void> => new Promise((resolve) => requestAnimationFrame(() => resolve()));
 
 const sampleEachFrame = async <Sample,>(read: () => Sample): Promise<readonly Sample[]> => {
@@ -153,11 +210,6 @@ const isItemRendered = (index: number): boolean =>
   [...document.querySelectorAll('[data-lsp-part="wheel-item"]')].some(
     (item) => item instanceof HTMLElement && item.style.getPropertyValue('--lsp-wheel-index') === String(index),
   );
-
-// Goal: 키 입력과 같은 틱에 프레임 표본을 모으기 시작해 애니메이션 중간을 놓치지 않음
-const pressKey = (element: Element, key: string): void => {
-  element.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
-};
 
 describe('Wheel', () => {
   it('exposes the column as a spinbutton with readable value text', async () => {
@@ -377,6 +429,90 @@ describe('Wheel', () => {
       await screen.getByText('1993').click();
 
       await expect.poll(() => onValueChange.mock.calls.at(-1)?.[0]).toBe(1993);
+    });
+  });
+
+  describe('commit before settling', () => {
+    it('hands the item it is heading to to an app button pressed while the column moves', async () => {
+      const onSave = vi.fn();
+      const onValueChange = vi.fn();
+      const screen = await render(<SavableYearWheel onSave={onSave} onValueChange={onValueChange} />);
+
+      pressKey(screen.getByRole('spinbutton', { name: 'Year' }).element(), 'PageDown');
+      clickNow(screen.getByRole('button', { name: 'Save' }).element());
+
+      expect(onSave.mock.calls).toEqual([[1995]]);
+      await waitForSettling();
+      expect(onValueChange.mock.calls).toEqual([[1995]]);
+    });
+
+    it('commits the item nearest to a column that is still being dragged', async () => {
+      const onSave = vi.fn();
+      const onValueChange = vi.fn();
+      const screen = await render(<SavableYearWheel onSave={onSave} onValueChange={onValueChange} />);
+      const item = screen.getByText('1990').element();
+      const itemSize = firstItemHeight();
+
+      dispatchMousePointer(item, 'pointerdown', { button: 0, buttons: 1, clientY: 0 });
+      dispatchMousePointer(document, 'pointermove', { buttons: 1, clientY: -itemSize * 3 });
+      clickNow(screen.getByRole('button', { name: 'Save' }).element());
+      dispatchMousePointer(document, 'pointerup', { clientY: -itemSize * 3 });
+
+      expect(onSave.mock.calls).toEqual([[1993]]);
+      await waitForSettling();
+      expect(onValueChange.mock.calls).toEqual([[1993]]);
+    });
+
+    // Constraint: 열에서 끌기 시작해 밖에서 놓으면 브라우저는 둘의 공통 조상에 click을 보냄
+    it.each([
+      ['inside the wheel', 'group', 'Year'],
+      ['on an ancestor of the wheel', 'region', 'Card'],
+    ] as const)('keeps moving after a click %s', async (_, role, name) => {
+      const onValueChange = vi.fn();
+      const screen = await render(<SavableYearWheel onValueChange={onValueChange} />);
+
+      pressKey(screen.getByRole('spinbutton', { name: 'Year' }).element(), 'PageDown');
+      clickNow(screen.getByRole(role, { name }).element());
+
+      expect(onValueChange).not.toHaveBeenCalled();
+      await expect.poll(() => onValueChange.mock.calls).toEqual([[1995]]);
+    });
+
+    it('listens on the document only until the column settles', async () => {
+      const countListeners = trackCommitListeners();
+      const onValueChange = vi.fn();
+      const screen = await render(<SavableYearWheel onValueChange={onValueChange} />);
+      expect(countListeners()).toBe(0);
+
+      pressKey(screen.getByRole('spinbutton', { name: 'Year' }).element(), 'PageDown');
+      expect(countListeners()).toBeGreaterThan(0);
+
+      await expect.poll(() => onValueChange.mock.calls).toEqual([[1995]]);
+      expect(countListeners()).toBe(0);
+    });
+
+    it('stops listening when it unmounts while moving', async () => {
+      const countListeners = trackCommitListeners();
+      const screen = await render(<SavableYearWheel />);
+
+      pressKey(screen.getByRole('spinbutton', { name: 'Year' }).element(), 'PageDown');
+      expect(countListeners()).toBeGreaterThan(0);
+      await screen.unmount();
+
+      expect(countListeners()).toBe(0);
+    });
+
+    it('stops listening when a typed year is dropped because the column became disabled', async () => {
+      const countListeners = trackCommitListeners();
+      const renderColumn = (isDisabled: boolean) => (
+        <Wheel.Column label="Year" options={years} value={1990} disabled={isDisabled} onValueChange={vi.fn()} />
+      );
+      const screen = await render(renderColumn(false));
+
+      pressKey(screen.getByRole('spinbutton', { name: 'Year' }).element(), '3');
+      await screen.rerender(renderColumn(true));
+
+      expect(countListeners()).toBe(0);
     });
   });
 
