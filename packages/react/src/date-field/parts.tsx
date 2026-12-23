@@ -9,11 +9,17 @@ import {
   type Ref,
   useImperativeHandle,
 } from 'react';
+import { renderCalendarToggle } from '../calendar/render-calendar-toggle';
 import { mergeProps } from '../utilities/merge-props';
 import { type RenderProp, renderElement } from '../utilities/render-element';
 import { HiddenInput as HiddenInputElement, type HiddenInputProps } from '../value/hidden-input';
 import { DateFieldContext, useDateFieldContext } from './date-field-context';
 import { type DateFieldApi, type UseDateFieldProps, useDateField } from './use-date-field';
+import type { DateFieldCore } from './use-date-field-core';
+
+export interface CalendarToggleProps extends HTMLAttributes<HTMLDivElement> {
+  readonly render?: RenderProp<HTMLAttributes<HTMLDivElement>, DateFieldCore> | undefined;
+}
 
 export interface DateFieldRenderState {
   readonly isInvalid: boolean;
@@ -67,6 +73,27 @@ export const Root = (props: RootProps): ReactElement => {
       })}
     </DateFieldContext>
   );
+};
+
+// Goal: 누른 뒤 바로 이어 칠 수 있게 아직 비어 있는 첫 칸으로 포커스를 옮김. 다 채워져 있으면 칠 것이 없으므로 버튼에 둠
+export const CalendarToggle = ({ render, ...domProps }: CalendarToggleProps): ReactElement | null => {
+  // as: Root가 넣은 컨텍스트는 DateFieldApi이고, 범위·날짜시각 필드의 한쪽은 역법을 스스로 바꾸지 않아 DateFieldCore만 넣음
+  const field = useDateFieldContext() as DateFieldCore & Partial<Pick<DateFieldApi, 'setEntryCalendar'>>;
+  const { setEntryCalendar } = field;
+  if (!setEntryCalendar) return null;
+  return renderCalendarToggle({
+    context: field.context,
+    domProps,
+    isDisabled: field.isDisabled || field.isReadOnly,
+    onSelect: (calendarId) => {
+      setEntryCalendar(calendarId);
+      field.segmentedField.focusSegment(field.state.segments.findIndex((segment) => segment.value === null));
+    },
+    part: 'date-field-calendar-toggle',
+    render,
+    selectedCalendarId: field.state.entryCalendarId,
+    state: field,
+  });
 };
 
 export const HiddenInput = (props: Partial<HiddenInputProps>): ReactElement | null => {

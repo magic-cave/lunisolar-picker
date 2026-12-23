@@ -38,6 +38,7 @@ export const PART_NAMES = [
   'date-field-segment',
   'date-field-separator',
   'date-field-leap-toggle',
+  'date-field-calendar-toggle',
   'date-range-field',
   'date-time-field',
   'time-field',
@@ -48,6 +49,7 @@ export const PART_NAMES = [
   'wheel-track',
   'wheel-item',
   'wheel-highlight',
+  'wheel-calendar-toggle',
   'popover',
   'popover-trigger',
   'sheet',
@@ -71,6 +73,7 @@ export const PART_NAMES = [
   'month-picker',
   'time-picker',
   'wheel-date-picker',
+  'wheel-date-panel',
   'wheel-time-picker',
   'picker-clear',
 ] as const;

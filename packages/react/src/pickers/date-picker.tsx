@@ -1,6 +1,14 @@
-import type { DateString } from '@lunisolar-picker/calendar';
+import type { CalendarId, DateString } from '@lunisolar-picker/calendar';
 import { type LocaleLabels, VALID, validateDate } from '@lunisolar-picker/core';
-import { type ReactElement, type ReactNode, type Ref, useImperativeHandle, useRef, useState } from 'react';
+import {
+  type HTMLAttributes,
+  type ReactElement,
+  type ReactNode,
+  type Ref,
+  useImperativeHandle,
+  useRef,
+  useState,
+} from 'react';
 import { PART_ATTRIBUTE, partAttributes } from '../contract/data-attributes';
 import {
   Calendar,
@@ -25,6 +33,7 @@ import type { PickerTriggerProps, TriggerRenderProps } from './trigger-render-pr
 import { useAppTriggerProps } from './use-app-trigger-props';
 import { useFieldRemount } from './use-field-remount';
 import { useInvalidValueReport } from './use-invalid-value-report';
+import { useLinkedCalendar } from './use-linked-calendar';
 
 const FIELD_SELECTOR = `[${PART_ATTRIBUTE}="date-field"]`;
 
@@ -44,6 +53,8 @@ export interface DatePickerProps extends UseCalendarProps, PickerOpenProps {
   readonly renderCell?: ((info: CellRenderInfo) => ReactNode) | undefined;
   readonly renderTrigger?: ((props: TriggerRenderProps) => ReactElement) | undefined;
   readonly separator?: string | undefined;
+  // Goal: 역법이 둘 이상이면 입력 칸 앞에 양력·음력 버튼을 보임. false거나 앱 트리거를 쓰면 그리지 않고, 입력 칸과 달력의 역법도 잇지 않음
+  readonly showsCalendarToggle?: boolean | undefined;
 }
 
 export interface PickerOpenProps {
@@ -91,6 +102,7 @@ export const DatePicker = (props: DatePickerProps): ReactElement => {
     renderTrigger,
     required,
     separator,
+    showsCalendarToggle = true,
     value,
     ...sharedProps
   } = props;
@@ -120,6 +132,9 @@ export const DatePicker = (props: DatePickerProps): ReactElement => {
   const { labels } = settings.locale;
   const parsed = parseDateValue(currentValue, settings.calendars);
   const parsedValue = parsed.value;
+  const linkedCalendar = useLinkedCalendar({ calendars: settings.calendars, value: parsedValue });
+  // Constraint: 버튼 없는 입력 칸이 달력을 따라 음력이 되면 사용자가 알아볼 수 없으므로 버튼이 있을 때만 이음
+  const isCalendarLinked = showsCalendarToggle && !isTriggerMode && settings.calendars.length > 1;
   const toAppTriggerProps = useAppTriggerProps({
     isOpen,
     labelProps: {
@@ -155,12 +170,24 @@ export const DatePicker = (props: DatePickerProps): ReactElement => {
     if (!isConfirmMode) setOpen(false);
   };
 
+  const changeFieldCalendar = (calendarId: CalendarId): void => {
+    linkedCalendar.chooseCalendar(calendarId);
+    onDisplayCalendarChange?.(calendarId);
+  };
+
+  // Constraint: 값이 있으면 달력의 전환은 보기만 바꿈. 값까지 다시 적으면 둘러보기만 한 사용자의 값이 바뀜 (스펙 4.3)
+  const changeGridCalendar = (calendarId: CalendarId): void => {
+    if (parsedValue === null) linkedCalendar.chooseCalendar(calendarId);
+    onDisplayCalendarChange?.(calendarId);
+  };
+
   // Goal: M3 입력 부품과 같은 reset 규칙. 비제어만 마운트 때 기본값(그 역법이 빠졌으면 빈 값)으로 돌아가며 알리고, 제어 값은 부모가 정함 (계약 §3.3 #1)
   // Constraint: 비교는 해석한 값끼리 함. 역법이 빠져 해석되지 않는 현재 값과 빈 기본값은 같은 빈 값이라 알리지 않음
   const resetToDefault = (): void => {
     if (value !== undefined) return;
     const restored = parseDateValue(mountedDefault, settings.calendars).value;
     remountField();
+    linkedCalendar.restartFrom(restored);
     if (restored === parsedValue) return;
     setCurrentValue(restored);
     onValueChange?.(restored, {
@@ -186,6 +213,10 @@ export const DatePicker = (props: DatePickerProps): ReactElement => {
       <DefaultTrigger triggerProps={triggerProps} label={labels.chooseDate} icon={<CalendarIcon />} />
     );
 
+  const gridCalendarId =
+    isCalendarLinked && (linkedCalendar.isChosen || defaultDisplayCalendar === undefined)
+      ? linkedCalendar.calendarId
+      : defaultDisplayCalendar;
   const isVisiblyInvalid =
     sharedProps.invalid === true ||
     (parsedValue !== null && !validateDate(parsedValue, props, { calendars: settings.calendars }).isValid);
@@ -196,7 +227,11 @@ export const DatePicker = (props: DatePickerProps): ReactElement => {
     <div
       ref={rootRef}
       className={className}
-      {...partAttributes('date-picker', { open: isOpen, invalid: isVisiblyInvalid })}
+      {...partAttributes('date-picker', {
+        open: isOpen,
+        invalid: isVisiblyInvalid,
+        calendar: isCalendarLinked ? linkedCalendar.calendarId : undefined,
+      })}
     >
       {isTriggerMode ? null : (
         <DateField.Root
@@ -213,6 +248,13 @@ export const DatePicker = (props: DatePickerProps): ReactElement => {
           separator={separator}
           value={currentValue}
           onValueChange={changeValue}
+          {...(isCalendarLinked
+            ? {
+                entryCalendar: linkedCalendar.calendarId,
+                onEntryCalendarChange: changeFieldCalendar,
+                render: renderFieldWithToggle,
+              }
+            : {})}
         />
       )}
       {isTriggerMode ? null : clearButton}
@@ -230,11 +272,11 @@ export const DatePicker = (props: DatePickerProps): ReactElement => {
         <Calendar.Root
           {...sharedProps}
           commitMode={commitMode}
-          defaultDisplayCalendar={defaultDisplayCalendar}
+          defaultDisplayCalendar={gridCalendarId}
           displayCalendar={displayCalendar}
           getCellLabel={getCellLabel}
           numberOfMonths={monthCountForSurface(resolvedPresentation, numberOfMonths)}
-          onDisplayCalendarChange={onDisplayCalendarChange}
+          onDisplayCalendarChange={isCalendarLinked ? changeGridCalendar : onDisplayCalendarChange}
           value={currentValue}
           onValueChange={changeValue}
           onPick={closeOnPick}
@@ -258,6 +300,14 @@ export const DatePicker = (props: DatePickerProps): ReactElement => {
     </div>
   );
 };
+
+// Goal: 버튼이 입력 칸보다 앞에 있어, 고른 뒤 탭 순서대로 이어 치고 좁은 화면에서는 윗줄로 올라감
+const renderFieldWithToggle = (fieldProps: HTMLAttributes<HTMLDivElement>): ReactElement => (
+  <>
+    <DateField.CalendarToggle />
+    <div {...fieldProps} />
+  </>
+);
 
 // Constraint: commit()은 호출 시점에 onValueChange를 부르므로 같은 클릭에서 닫혀 달력이 언마운트돼도 확정 값이 전달됨 (preflight 1.4)
 const SingleConfirmFooter = ({ labels, onClose }: SingleConfirmFooterProps): ReactElement => {

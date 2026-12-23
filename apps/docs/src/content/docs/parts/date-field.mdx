@@ -29,6 +29,20 @@ The field never changes what you typed. If the date does not exist, for example 
 
 `DateField.LeapMonthToggle` appears only while the field uses a calendar with leap months. Pressing <kbd>L</kbd> on the field toggles it too.
 
+`DateField.CalendarToggle` switches the field between solar and lunar entry, then moves to the first empty segment so the user can keep typing. It reads the field from context, so it can sit outside the field's box through `render`. `DateField.Root` does not add it for you. _Added in 0.5.0._
+
+```tsx
+<DateField.Root
+  aria-label="Birth date"
+  render={(props) => (
+    <>
+      <DateField.CalendarToggle />
+      <div {...props} />
+    </>
+  )}
+/>;
+```
+
 `DateRangeField.Root` contains `DateRangeField.Start`, `DateRangeField.Separator` and `DateRangeField.End`. Inside `Start` and `End` you use the same `DateField.Segment`, `DateField.Separator` and `DateField.LeapMonthToggle`. Ranges use `startName` and `endName` instead of `name`.
 
 | Part | Renders | Notes |
@@ -37,6 +51,7 @@ The field never changes what you typed. If the date does not exist, for example 
 | `Segment` | `span[role=spinbutton]` | `index` in locale order. |
 | `Separator` | `span[aria-hidden]` | Locale separator, or the `separator` prop. |
 | `LeapMonthToggle` | `button[aria-pressed]` | Calendars with leap months only. |
+| `CalendarToggle` | `div[role=group]` of `button[aria-pressed]` | Renders nothing unless a second calendar such as `dangi` is enabled, or inside a `DateRangeField` or `DateTimeField`. Added in 0.5.0. |
 | `HiddenInput` | visually hidden `input` | Submits the canonical value under `name`. |
 
 Every part takes a `render` prop to swap the element: pass an element to merge props into it, or a function `(props, state) => element` and spread `props` yourself.

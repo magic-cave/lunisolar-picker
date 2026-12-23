@@ -1,9 +1,4 @@
-import {
-  brandEpochDay,
-  type CalendarId,
-  type CalendarSystem,
-  isWithinSupportedRange,
-} from '@lunisolar-picker/calendar';
+import { brandEpochDay, type CalendarSystem, isWithinSupportedRange } from '@lunisolar-picker/calendar';
 import {
   boundsFor,
   type CalendarBounds,
@@ -16,20 +11,16 @@ import {
   YEAR_PAGE_SIZE,
 } from '@lunisolar-picker/core';
 import { type ButtonHTMLAttributes, type HTMLAttributes, type ReactElement, useId } from 'react';
-import { partAttributes, stateAttributes } from '../contract/data-attributes';
+import { partAttributes } from '../contract/data-attributes';
 import { mergeProps } from '../utilities/merge-props';
 import { type RenderProp, renderElement } from '../utilities/render-element';
 import { useCalendarView } from './calendar-context';
 import type { CalendarViewApi } from './calendar-view-api';
 import { type ButtonGridItem, MonthButtonGrid } from './month-button-grid';
+import { renderCalendarToggle } from './render-calendar-toggle';
 
 const MONTH_COLUMN_COUNT = 3;
 const YEAR_COLUMN_COUNT = 4;
-
-type CalendarToggleButtonProps = {
-  readonly api: CalendarViewApi;
-  readonly calendarId: CalendarId;
-};
 
 export interface CalendarToggleProps extends HTMLAttributes<HTMLDivElement> {
   readonly render?: RenderProp<HTMLAttributes<HTMLDivElement>, CalendarViewApi> | undefined;
@@ -75,20 +66,16 @@ export const CalendarMonthGrid = (): ReactElement | null => {
 
 export const CalendarToggle = ({ render, ...domProps }: CalendarToggleProps): ReactElement | null => {
   const api = useCalendarView();
-  const calendarIds = api.context.calendars.map((calendar) => calendar.id);
-  if (calendarIds.length < 2) return null;
-  // Constraint: Biome의 role 규칙은 JSX에 직접 쓴 role만 보므로 속성 객체로 펼침 (preflight 2.7)
-  const groupProps = mergeProps(
-    {
-      role: 'group',
-      ...partAttributes('calendar-toggle', { disabled: api.isDisabled }),
-      children: calendarIds.map((calendarId) => (
-        <CalendarToggleButton key={calendarId} api={api} calendarId={calendarId} />
-      )),
-    },
+  return renderCalendarToggle({
+    context: api.context,
     domProps,
-  );
-  return renderElement('div', render, groupProps, api);
+    isDisabled: api.isDisabled,
+    onSelect: api.selectDisplayCalendar,
+    part: 'calendar-toggle',
+    render,
+    selectedCalendarId: api.navigation.displayCalendarId,
+    state: api,
+  });
 };
 
 export const CalendarViewButton = ({ render, ...domProps }: CalendarViewButtonProps): ReactElement => {
@@ -156,24 +143,6 @@ export const CalendarYearGrid = (): ReactElement | null => {
       isDisabled={api.isDisabled}
       consumeFocusRequest={api.consumeFocusRequest}
     />
-  );
-};
-
-const CalendarToggleButton = ({ api, calendarId }: CalendarToggleButtonProps): ReactElement => {
-  const isPressed = api.navigation.displayCalendarId === calendarId;
-  return (
-    <button
-      type="button"
-      aria-pressed={isPressed}
-      {...(api.isDisabled ? { 'aria-disabled': true } : {})}
-      // Goal: theme은 aria가 아니라 data-selected로 고름 (preflight 1.3)
-      {...stateAttributes({ selected: isPressed, disabled: api.isDisabled })}
-      onClick={() => {
-        if (!api.isDisabled) api.selectDisplayCalendar(calendarId);
-      }}
-    >
-      {api.context.locale.calendarNames[calendarId]}
-    </button>
   );
 };
 

@@ -18,6 +18,7 @@ import {
   fieldsOf,
   findCalendar,
   invalidBecause,
+  type PickerContext,
   type ResolvedConstraints,
   VALID,
   type Validity,
@@ -72,6 +73,7 @@ export interface UseWheelDateProps extends SharedPickerProps, Omit<DateConstrain
 }
 
 export interface WheelDateApi {
+  readonly context: PickerContext;
   readonly fields: DateFields;
   readonly columns: WheelDateColumns;
   readonly value: DateString | null;
@@ -209,6 +211,7 @@ export const useWheelDate = (props: UseWheelDateProps): WheelDateApi => {
   }, []);
 
   return {
+    context,
     fields,
     columns,
     value,

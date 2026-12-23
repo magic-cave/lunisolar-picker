@@ -8,14 +8,25 @@ import {
   useContext,
   useMemo,
 } from 'react';
+import { renderCalendarToggle } from '../calendar/render-calendar-toggle';
 import { partAttributes } from '../contract/data-attributes';
+import { AUTOFOCUS_ATTRIBUTE } from '../focus/focusable-elements';
 import { mergeProps } from '../utilities/merge-props';
+import type { RenderProp } from '../utilities/render-element';
 import { HiddenInput as HiddenInputElement, type HiddenInputProps } from '../value/hidden-input';
 import { type UseWheelProps, useWheel, type WheelApi } from './use-wheel';
+import type { WheelDateApi } from './use-wheel-date';
 import { WheelRootContext } from './wheel-root-context';
+
+export interface CalendarToggleProps extends HTMLAttributes<HTMLDivElement> {
+  readonly render?: RenderProp<HTMLAttributes<HTMLDivElement>, WheelDateApi> | undefined;
+  readonly wheel: WheelDateApi;
+}
 
 export interface ColumnProps<Value> extends UseWheelProps<Value> {
   readonly className?: string | undefined;
+  // Goal: 앞에 다른 버튼이 있어도 팝오버·시트가 열릴 때 이 열에 포커스가 가게 함
+  readonly hasAutofocus?: boolean | undefined;
   readonly style?: CSSProperties | undefined;
   readonly renderItem?: ((option: ColumnOption<Value>, isSelected: boolean) => ReactNode) | undefined;
 }
@@ -53,7 +64,26 @@ export const Root = ({ children, disabled, invalid, readOnly, ...props }: RootPr
   );
 };
 
-export const Column = <Value,>({ className, style, renderItem, ...props }: ColumnProps<Value>): ReactElement => {
+// Constraint: Wheel.Root는 날짜 휠인지 모르고 열만 담으므로 useWheelDate의 결과를 받음. Root는 높이가 정해져 있어 그 밖에 둠
+export const CalendarToggle = ({ render, wheel, ...domProps }: CalendarToggleProps): ReactElement | null =>
+  renderCalendarToggle({
+    context: wheel.context,
+    domProps,
+    isDisabled: wheel.isDisabled || wheel.isReadOnly,
+    onSelect: wheel.setEntryCalendar,
+    part: 'wheel-calendar-toggle',
+    render,
+    selectedCalendarId: wheel.entryCalendarId,
+    state: wheel,
+  });
+
+export const Column = <Value,>({
+  className,
+  hasAutofocus,
+  renderItem,
+  style,
+  ...props
+}: ColumnProps<Value>): ReactElement => {
   const root = useContext(WheelRootContext);
   const wheel = useWheel({
     ...props,
@@ -64,7 +94,10 @@ export const Column = <Value,>({ className, style, renderItem, ...props }: Colum
   const { start, end } = wheel.renderedRange;
   const indexes = Array.from({ length: Math.max(end - start + 1, 0) }, (_, offset) => start + offset);
   return (
-    <div {...mergeProps(wheel.getColumnProps(), { className, style })}>
+    <div
+      {...mergeProps(wheel.getColumnProps(), { className, style })}
+      {...(hasAutofocus ? { [AUTOFOCUS_ATTRIBUTE]: '' } : {})}
+    >
       <div {...wheel.getTrackProps()}>
         {indexes.map((index) => {
           const option = props.options[index];

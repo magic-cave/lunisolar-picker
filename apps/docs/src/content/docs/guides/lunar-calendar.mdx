@@ -18,7 +18,9 @@ import { dangi } from '@lunisolar-picker/calendar/dangi';
 <LunisolarProvider calendars={[dangi]}>…</LunisolarProvider>;
 ```
 
-Pickers then show a solar/lunar toggle and a small lunar date under each solar day. The `dangi` table is a separate entry of about 2 KB gzipped.
+Calendars then show a solar/lunar toggle and a small lunar date under each solar day. The `dangi` table is a separate entry of about 2 KB gzipped.
+
+`DatePicker` also shows solar and lunar buttons before the field, and `WheelDatePicker` above the drums, so a lunar birthday can be typed or scrolled as it is written. Hide them with `showsCalendarToggle={false}`. `WheelDatePicker` hides them by itself when your app sets `entryCalendar`. _Added in 0.5.0._
 
 Keep the `calendars` array stable, for example in a module constant, rather than writing `[dangi]` inline in a component that re-renders often.
 

@@ -5,7 +5,9 @@ import { createRef, useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
+import * as DateRangeField from '../date-range-field/parts';
 import { clickToFocus } from '../testing/click-to-focus';
+import { calendarButtonIn, calendarButtonsIn, pressedCalendarIn } from '../testing/entry-calendar-button';
 import { expectNoAxeViolations } from '../testing/expect-accessible';
 import { renderWithHydration } from '../testing/expect-hydration';
 import { formElementOf } from '../testing/form-element';
@@ -333,6 +335,48 @@ describe('DateField', () => {
       await expect.element(screen.getByRole('group')).toHaveAttribute('data-calendar', 'dangi');
       expect(onEntryCalendarChange).toHaveBeenCalledWith('dangi');
       await expect.poll(() => onValueChange.mock.calls.at(-1)?.[0]).toBe('1990-06-23[u-ca=dangi]');
+    });
+  });
+
+  describe('CalendarToggle', () => {
+    const TOGGLE = 'date-field-calendar-toggle';
+
+    it('reports the chosen calendar and moves to the first segment still to be typed', async () => {
+      const onEntryCalendarChange = vi.fn();
+      const screen = await render(
+        <DateField.Root
+          aria-label="Date"
+          locale={ko}
+          calendars={[dangi]}
+          onEntryCalendarChange={onEntryCalendarChange}
+          render={(rootProps) => (
+            <>
+              <DateField.CalendarToggle />
+              <div {...rootProps} />
+            </>
+          )}
+        />,
+      );
+      await clickToFocus(screen.getByRole('spinbutton', { name: ko.labels.year }));
+      await userEvent.keyboard('1990');
+
+      await userEvent.click(calendarButtonIn(TOGGLE, 'dangi'));
+
+      await expect.element(screen.getByRole('spinbutton', { name: ko.labels.month })).toHaveFocus();
+      expect(pressedCalendarIn(TOGGLE)).toBe(ko.calendarNames.dangi);
+      expect(onEntryCalendarChange.mock.calls).toEqual([['dangi']]);
+    });
+
+    it('renders nothing on a range side, whose calendar belongs to the whole range', async () => {
+      await render(
+        <DateRangeField.Root locale={ko} calendars={[dangi]}>
+          <DateRangeField.Start>
+            <DateField.CalendarToggle />
+          </DateRangeField.Start>
+        </DateRangeField.Root>,
+      );
+
+      expect(calendarButtonsIn(TOGGLE)).toEqual([]);
     });
   });
 

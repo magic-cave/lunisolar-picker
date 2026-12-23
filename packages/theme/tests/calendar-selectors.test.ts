@@ -5,6 +5,10 @@ const APP_OVERRIDABLE_PROPERTIES = new Set(['background', 'background-color', 'b
 const CALENDAR_PART_PATTERN = /\[data-lsp-part="calendar[a-z-]*"\]/;
 const DIMMING_DECLARATION_PATTERN = /(^|[;\s])(opacity|filter)\s*:/;
 const DISABLED_CALENDAR_SCOPE = '[data-lsp-part="calendar"][data-disabled] ';
+const ENTRY_TOGGLE_BUTTONS = [
+  '[data-lsp-part="date-field-calendar-toggle"] > button',
+  '[data-lsp-part="wheel-calendar-toggle"] > button',
+];
 const FORCED_COLORS_QUERY = '@media (forced-colors: active)';
 const INVALID_ENDPOINT_PARTS = [
   '[data-lsp-part="calendar"][data-invalid]',
@@ -25,6 +29,8 @@ const REDUCED_MOTION_QUERY = '@media (prefers-reduced-motion: reduce)';
 const SELECTED_ITEM_SELECTORS = [
   '[data-lsp-part="calendar-cell"][data-selected]',
   '[data-lsp-part="calendar-toggle"] > button[data-selected]',
+  '[data-lsp-part="date-field-calendar-toggle"] > button[data-selected]',
+  '[data-lsp-part="wheel-calendar-toggle"] > button[data-selected]',
   '[data-lsp-part="calendar-month-grid"] [data-selected]',
   '[data-lsp-part="calendar-year-grid"] [data-selected]',
   '[data-lsp-part="time-option"][data-selected]',
@@ -32,6 +38,7 @@ const SELECTED_ITEM_SELECTORS = [
 const TIME_COLUMN_PART = '[data-lsp-part="time-column"]';
 const TIME_COLUMNS_PART = '[data-lsp-part="time-columns"]';
 const TIME_LIST_PART = '[data-lsp-part="time-list"]';
+const TOUCH_QUERY = '@media (pointer: coarse)';
 const VIEW_BUTTON_PART = '[data-lsp-part="calendar-view-button"]';
 const WHEEL_COLUMN_PART = '[data-lsp-part="wheel-column"]';
 const YEARS_VIEW_EXCLUSION = ':not([data-view="years"])';
@@ -203,6 +210,17 @@ describe('mono.css calendar', () => {
         .join(';');
 
       expect(columnDeclarations).toMatch(/min-inline-size:/);
+    });
+  });
+
+  describe('entry calendar toggle', () => {
+    it('gives the buttons on fields and wheels a 44px touch target', async () => {
+      const touchRules = extractAtRuleBodies(await readMonoCss(), TOUCH_QUERY).flatMap(parseLeafRules);
+      const enlargedSelectors = touchRules
+        .filter((rule) => /min-block-size:\s*44px/.test(rule.declarations))
+        .flatMap((rule) => rule.selectors);
+
+      expect(ENTRY_TOGGLE_BUTTONS.filter((button) => !enlargedSelectors.includes(button))).toEqual([]);
     });
   });
 

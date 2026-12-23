@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
 import { clickToFocus } from '../testing/click-to-focus';
+import { calendarButtonIn, calendarButtonsIn, pressedCalendarIn } from '../testing/entry-calendar-button';
 import { expectNoAxeViolations } from '../testing/expect-accessible';
 import { focusDirectly } from '../testing/focus-directly';
 import { focusOnce } from '../testing/focus-once';
@@ -13,7 +14,7 @@ import { dayLabel, FIXED_TODAY, KoreanProvider } from '../testing/korean-fixture
 import { hiddenInputNamed, inputsNamed, renderChipTrigger, stubCoarseNarrowScreen } from '../testing/picker-fixture';
 import { dispatchPointer } from '../testing/pointer';
 import { settleEffects } from '../testing/settle-effects';
-import { DatePicker } from './index';
+import { DatePicker, type DatePickerProps } from './index';
 
 const CHIP_PLACEHOLDER = '설치일';
 const FIELD_NAME = 'installedOn';
@@ -808,6 +809,223 @@ describe('DatePicker', () => {
 
       await expect.poll(() => new FormData(form).get(FIELD_NAME)).toBe('2026-10-20');
       expect(form.checkValidity()).toBe(true);
+    });
+  });
+
+  describe('solar and lunar buttons', () => {
+    const FIELD_TOGGLE = 'date-field-calendar-toggle';
+    const GRID_TOGGLE = 'calendar-toggle';
+    const { dangi: LUNAR_NAME, gregory: SOLAR_NAME } = ko.calendarNames;
+    const renderLunarPicker = (props: DatePickerProps = {}) =>
+      render(
+        <KoreanProvider hasLunar>
+          <DatePicker presentation="popover" name={FIELD_NAME} {...props} />
+        </KoreanProvider>,
+      );
+
+    it('types a lunar date right after pressing the lunar button, then its leap month', async () => {
+      const onValueChange = vi.fn();
+      const screen = await renderLunarPicker({ onValueChange });
+
+      await userEvent.click(calendarButtonIn(FIELD_TOGGLE, 'dangi'));
+      await expect.element(screen.getByRole('spinbutton', { name: ko.labels.year })).toHaveFocus();
+      await userEvent.keyboard('19900501');
+
+      await expect.poll(() => onValueChange.mock.calls).toEqual([['1990-05-24[u-ca=dangi]', VALID_DETAILS]]);
+      await screen.getByRole('button', { name: ko.labels.leapMonth }).click();
+      await expect.poll(() => hiddenInputNamed(FIELD_NAME).value).toBe('1990-06-23[u-ca=dangi]');
+      expect(onValueChange).toHaveBeenCalledTimes(2);
+    });
+
+    it('switches with the keyboard alone and keeps typing', async () => {
+      const screen = await renderLunarPicker();
+      const lunarButton = calendarButtonIn(FIELD_TOGGLE, 'dangi');
+      lunarButton.focus();
+
+      await userEvent.keyboard('{Enter}');
+      await expect.element(screen.getByRole('spinbutton', { name: ko.labels.year })).toHaveFocus();
+      await userEvent.keyboard('19900501');
+
+      await expect.poll(() => hiddenInputNamed(FIELD_NAME).value).toBe('1990-05-24[u-ca=dangi]');
+    });
+
+    it('restates an entered day in the other calendar without moving the focus', async () => {
+      const onValueChange = vi.fn();
+      await renderLunarPicker({ defaultValue: '1990-05-24', onValueChange });
+      const lunarButton = calendarButtonIn(FIELD_TOGGLE, 'dangi');
+
+      await userEvent.click(lunarButton);
+
+      await expect.poll(() => onValueChange.mock.calls).toEqual([['1990-05-24[u-ca=dangi]', VALID_DETAILS]]);
+      expect(document.activeElement).toBe(lunarButton);
+    });
+
+    it('opens the grid in the calendar chosen on the field, over the default display calendar', async () => {
+      const onDisplayCalendarChange = vi.fn();
+      const screen = await renderLunarPicker({
+        defaultDisplayCalendar: 'dangi',
+        defaultValue: '1990-05-24[u-ca=dangi]',
+        onDisplayCalendarChange,
+      });
+
+      await userEvent.click(calendarButtonIn(FIELD_TOGGLE, 'gregory'));
+      await screen.getByRole('button', { name: ko.labels.chooseDate }).click();
+
+      await expect.poll(() => pressedCalendarIn(GRID_TOGGLE)).toBe(SOLAR_NAME);
+      expect(onDisplayCalendarChange.mock.calls).toEqual([['gregory']]);
+    });
+
+    it('moves an empty field along when the grid switches and keeps it after closing', async () => {
+      const screen = await renderLunarPicker();
+      const trigger = screen.getByRole('button', { name: ko.labels.chooseDate });
+      await trigger.click();
+      await expect.poll(() => pressedCalendarIn(GRID_TOGGLE)).toBe(SOLAR_NAME);
+
+      await userEvent.click(calendarButtonIn(GRID_TOGGLE, 'dangi'));
+
+      await expect.poll(() => pressedCalendarIn(FIELD_TOGGLE)).toBe(LUNAR_NAME);
+      await userEvent.keyboard('{Escape}');
+      await expect.element(screen.getByRole('dialog')).not.toBeInTheDocument();
+      await trigger.click();
+      await expect.poll(() => pressedCalendarIn(GRID_TOGGLE)).toBe(LUNAR_NAME);
+    });
+
+    it('follows the grid again after the field was switched back by hand', async () => {
+      const screen = await renderLunarPicker();
+      await userEvent.click(calendarButtonIn(FIELD_TOGGLE, 'dangi'));
+      await userEvent.click(calendarButtonIn(FIELD_TOGGLE, 'gregory'));
+      await expect.poll(() => pressedCalendarIn(FIELD_TOGGLE)).toBe(SOLAR_NAME);
+
+      await screen.getByRole('button', { name: ko.labels.chooseDate }).click();
+      await expect.poll(() => pressedCalendarIn(GRID_TOGGLE)).toBe(SOLAR_NAME);
+      await userEvent.click(calendarButtonIn(GRID_TOGGLE, 'dangi'));
+
+      await expect.poll(() => pressedCalendarIn(FIELD_TOGGLE)).toBe(LUNAR_NAME);
+    });
+
+    it('changes only the view when the grid switches while there is a value', async () => {
+      const onValueChange = vi.fn();
+      const screen = await renderLunarPicker({ defaultValue: '1990-05-24', onValueChange });
+      await screen.getByRole('button', { name: ko.labels.chooseDate }).click();
+      await expect.poll(() => pressedCalendarIn(GRID_TOGGLE)).toBe(SOLAR_NAME);
+
+      await userEvent.click(calendarButtonIn(GRID_TOGGLE, 'dangi'));
+
+      await expect.poll(() => pressedCalendarIn(GRID_TOGGLE)).toBe(LUNAR_NAME);
+      await settleEffects();
+      expect(pressedCalendarIn(FIELD_TOGGLE)).toBe(SOLAR_NAME);
+      expect(onValueChange).not.toHaveBeenCalled();
+    });
+
+    it('opens the grid in the calendar of a value the app supplies after a switch', async () => {
+      const pickerWith = (value: string | null) => (
+        <KoreanProvider hasLunar>
+          <DatePicker presentation="popover" value={value} />
+        </KoreanProvider>
+      );
+      const screen = await render(pickerWith(null));
+      await userEvent.click(calendarButtonIn(FIELD_TOGGLE, 'dangi'));
+
+      await screen.rerender(pickerWith('1990-05-24'));
+
+      await expect.poll(() => pressedCalendarIn(FIELD_TOGGLE)).toBe(SOLAR_NAME);
+      await screen.getByRole('button', { name: ko.labels.chooseDate }).click();
+      await expect.poll(() => pressedCalendarIn(GRID_TOGGLE)).toBe(SOLAR_NAME);
+    });
+
+    it.each([
+      { defaultName: SOLAR_NAME, defaultValue: null, otherCalendar: 'dangi' },
+      { defaultName: LUNAR_NAME, defaultValue: '1990-05-24[u-ca=dangi]', otherCalendar: 'gregory' },
+    ] as const)(
+      'returns the field and the grid to the calendar of the default $defaultValue on form reset',
+      async ({ defaultName, defaultValue, otherCalendar }) => {
+        const screen = await render(
+          <KoreanProvider hasLunar>
+            <form aria-label={FORM_LABEL}>
+              <DatePicker presentation="popover" name={FIELD_NAME} defaultValue={defaultValue} />
+            </form>
+          </KoreanProvider>,
+        );
+        await userEvent.click(calendarButtonIn(FIELD_TOGGLE, otherCalendar));
+        await expect.poll(() => pressedCalendarIn(FIELD_TOGGLE)).toBe(ko.calendarNames[otherCalendar]);
+
+        formElementOf(screen.getByRole('form', { name: FORM_LABEL })).reset();
+        await expect.poll(() => pressedCalendarIn(FIELD_TOGGLE)).toBe(defaultName);
+        // Constraint: 값이 이미 기본값이어도 reset이 역법을 잃지 않아야 하므로 한 번 더 되돌림
+        formElementOf(screen.getByRole('form', { name: FORM_LABEL })).reset();
+        await settleEffects();
+
+        await screen.getByRole('button', { name: ko.labels.chooseDate }).click();
+        await expect.poll(() => pressedCalendarIn(GRID_TOGGLE)).toBe(defaultName);
+      },
+    );
+
+    it('survives a form reset after the app removes the chosen calendar', async () => {
+      const pickerIn = (hasLunar: boolean) => (
+        <KoreanProvider hasLunar={hasLunar}>
+          <form aria-label={FORM_LABEL}>
+            <DatePicker presentation="popover" name={FIELD_NAME} />
+          </form>
+        </KoreanProvider>
+      );
+      const screen = await render(pickerIn(true));
+      await userEvent.click(calendarButtonIn(FIELD_TOGGLE, 'dangi'));
+
+      await screen.rerender(pickerIn(false));
+      formElementOf(screen.getByRole('form', { name: FORM_LABEL })).reset();
+      await settleEffects();
+
+      expect(calendarButtonsIn(FIELD_TOGGLE)).toEqual([]);
+      await expect.element(screen.getByRole('spinbutton', { name: ko.labels.year })).toBeInTheDocument();
+    });
+
+    it.each([
+      ['disabled', { disabled: true }],
+      ['read-only', { readOnly: true }],
+    ])('ignores a press and says so to assistive technology while %s', async (_, props) => {
+      const onValueChange = vi.fn();
+      await renderLunarPicker({ defaultValue: '1990-05-24', onValueChange, ...props });
+      const lunarButton = calendarButtonIn(FIELD_TOGGLE, 'dangi');
+      expect(lunarButton.getAttribute('aria-disabled')).toBe('true');
+
+      lunarButton.click();
+      await settleEffects();
+
+      expect(pressedCalendarIn(FIELD_TOGGLE)).toBe(SOLAR_NAME);
+      expect(onValueChange).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ['showsCalendarToggle is false', { showsCalendarToggle: false }],
+      ['the app draws its own trigger', { renderTrigger: renderChipTrigger }],
+    ])('draws no field buttons when %s', async (_, props) => {
+      await renderLunarPicker(props);
+
+      expect(calendarButtonsIn(FIELD_TOGGLE)).toEqual([]);
+    });
+
+    it('keeps a field without buttons in its calendar when the grid switches', async () => {
+      const screen = await renderLunarPicker({ showsCalendarToggle: false });
+      await screen.getByRole('button', { name: ko.labels.chooseDate }).click();
+      await expect.poll(() => pressedCalendarIn(GRID_TOGGLE)).toBe(SOLAR_NAME);
+
+      await userEvent.click(calendarButtonIn(GRID_TOGGLE, 'dangi'));
+      await expect.poll(() => pressedCalendarIn(GRID_TOGGLE)).toBe(LUNAR_NAME);
+      await settleEffects();
+
+      expect(document.querySelector('[data-lsp-part="date-field"]')?.getAttribute('data-calendar')).toBe('gregory');
+    });
+
+    it('draws no buttons with a single calendar', async () => {
+      await renderPicker(<DatePicker presentation="popover" />);
+
+      expect(calendarButtonsIn(FIELD_TOGGLE)).toEqual([]);
+    });
+
+    it('has no axe violations', async () => {
+      await renderLunarPicker({ 'aria-label': '생년월일' });
+
+      await expectNoAxeViolations(document.body);
     });
   });
 

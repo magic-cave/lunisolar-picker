@@ -571,14 +571,18 @@
     margin-inline-end: auto;
   }
 
-  [data-lsp-part="calendar-toggle"] {
+  [data-lsp-part="calendar-toggle"],
+  [data-lsp-part="date-field-calendar-toggle"],
+  [data-lsp-part="wheel-calendar-toggle"] {
     display: inline-flex;
     padding: 2px;
     border: 1px solid var(--lsp-border);
     border-radius: calc(var(--lsp-radius) - 1px);
   }
 
-  [data-lsp-part="calendar-toggle"] > button {
+  [data-lsp-part="calendar-toggle"] > button,
+  [data-lsp-part="date-field-calendar-toggle"] > button,
+  [data-lsp-part="wheel-calendar-toggle"] > button {
     flex: 1 1 0;
     padding: 3px 9px;
     border: 0;
@@ -592,9 +596,31 @@
   }
 
   /* 선택은 잉크색 채움. 옅은 배경만으로는 선택 상태가 배경과 3:1 대비를 못 넘음 */
-  [data-lsp-part="calendar-toggle"] > button[data-selected] {
+  [data-lsp-part="calendar-toggle"] > button[data-selected],
+  [data-lsp-part="date-field-calendar-toggle"] > button[data-selected],
+  [data-lsp-part="wheel-calendar-toggle"] > button[data-selected] {
     background: var(--lsp-accent);
     color: var(--lsp-accent-fg);
+  }
+
+  /* 입력 칸·휠의 역법 버튼은 날짜를 넣기 전에 먼저 누르는 버튼이라 입력 칸과 같은 높이와 읽기 쉬운 글자로 둠 */
+  [data-lsp-part="date-field-calendar-toggle"],
+  [data-lsp-part="wheel-calendar-toggle"] {
+    min-block-size: var(--lsp-control-size);
+  }
+
+  [data-lsp-part="date-field-calendar-toggle"] > button,
+  [data-lsp-part="wheel-calendar-toggle"] > button {
+    padding-inline: 12px;
+    font-size: 13px;
+    white-space: nowrap;
+  }
+
+  @media (pointer: coarse) {
+    [data-lsp-part="date-field-calendar-toggle"] > button,
+    [data-lsp-part="wheel-calendar-toggle"] > button {
+      min-block-size: 44px;
+    }
   }
 
   /* 연 보기의 보기 버튼은 더 내려갈 단계가 없어 data-disabled지만 지금 단계를 보여 주므로 흐리게 하지 않음 */
@@ -613,7 +639,9 @@
   [data-lsp-part="calendar-view-button"][data-disabled]:not([data-view="years"]),
   [data-lsp-part="calendar"][data-disabled] [data-lsp-part="calendar-view-button"],
   [data-lsp-part="calendar"][data-disabled] [data-lsp-part="calendar-today-button"],
-  [data-lsp-part="calendar-toggle"] > button[data-disabled] {
+  [data-lsp-part="calendar-toggle"] > button[data-disabled],
+  [data-lsp-part="date-field-calendar-toggle"] > button[data-disabled],
+  [data-lsp-part="wheel-calendar-toggle"] > button[data-disabled] {
     cursor: not-allowed;
     opacity: 0.4;
   }
@@ -853,6 +881,8 @@
     [data-lsp-part="calendar-today-button"]:not([data-disabled]):hover,
     [data-lsp-part="calendar-view-button"]:not([data-disabled]):hover,
     [data-lsp-part="calendar-toggle"] > button:not([data-selected], [data-disabled]):hover,
+    [data-lsp-part="date-field-calendar-toggle"] > button:not([data-selected], [data-disabled]):hover,
+    [data-lsp-part="wheel-calendar-toggle"] > button:not([data-selected], [data-disabled]):hover,
     [data-lsp-part="calendar-month-grid"]:not([data-disabled]) td:not([data-selected], [data-disabled]) > button:hover,
     [data-lsp-part="calendar-year-grid"]:not([data-disabled]) td:not([data-selected], [data-disabled]) > button:hover {
       background: var(--lsp-range-bg);
@@ -875,7 +905,9 @@
   [data-lsp-part="calendar-nav-button"]:focus-visible,
   [data-lsp-part="calendar-today-button"]:focus-visible,
   [data-lsp-part="calendar-view-button"]:focus-visible,
-  [data-lsp-part="calendar-toggle"] > button:focus-visible {
+  [data-lsp-part="calendar-toggle"] > button:focus-visible,
+  [data-lsp-part="date-field-calendar-toggle"] > button:focus-visible,
+  [data-lsp-part="wheel-calendar-toggle"] > button:focus-visible {
     outline: 2px solid var(--lsp-focus);
     outline-offset: 2px;
   }
@@ -907,6 +939,8 @@
     /* Constraint: 자동 조정을 끄면 layer 밖 앱 규칙(data-weekday 글자색 등)이 강제 색상 모드에도 새어 들어오므로 시스템 색에 !important를 붙임. layer 안 !important는 layer 밖 일반 선언을 이김 */
     /* biome-ignore-start lint/complexity/noImportantStyles: 위 Constraint대로 강제 색상의 시스템 색은 !important여야 함 */
     [data-lsp-part="calendar-toggle"] > button[data-selected],
+    [data-lsp-part="date-field-calendar-toggle"] > button[data-selected],
+    [data-lsp-part="wheel-calendar-toggle"] > button[data-selected],
     [data-lsp-part="calendar-month-grid"] [data-selected] > button,
     [data-lsp-part="calendar-year-grid"] [data-selected] > button {
       forced-color-adjust: none;
@@ -986,6 +1020,8 @@
     [data-lsp-part="calendar-today-button"]:focus-visible,
     [data-lsp-part="calendar-view-button"]:focus-visible,
     [data-lsp-part="calendar-toggle"] > button:focus-visible,
+    [data-lsp-part="date-field-calendar-toggle"] > button:focus-visible,
+    [data-lsp-part="wheel-calendar-toggle"] > button:focus-visible,
     [data-lsp-part="calendar-cell"] > button:focus-visible,
     [data-lsp-part="calendar-month-grid"] button:focus-visible,
     [data-lsp-part="calendar-year-grid"] button:focus-visible {
@@ -1153,6 +1189,11 @@
     gap: 6px;
   }
 
+  /* 역법 버튼까지 한 줄에 들어가지 않는 좁은 화면에서는 버튼이 입력 칸 윗줄로 올라감. data-calendar는 버튼이 있을 때만 붙음 */
+  [data-lsp-part="date-picker"][data-calendar] {
+    flex-wrap: wrap;
+  }
+
   [data-lsp-part="date-time-field"] > [data-lsp-part="popover-trigger"] {
     min-block-size: calc(var(--lsp-control-size) - 2px);
     padding-inline: 8px;
@@ -1216,6 +1257,18 @@
 
   /* 화면에 바로 둔 생년월일 휠은 세 열이 읽힐 만큼만 넓히고 좁은 화면에서는 줄어듦. 시각 휠도 같은 폭이라 위아래로 쌓으면 양쪽 끝이 맞음 */
   :is([data-lsp-part="wheel-date-picker"], [data-lsp-part="wheel-time-picker"]) > [data-lsp-part="wheel"] {
+    inline-size: 288px;
+    max-inline-size: 100%;
+  }
+
+  /* 휠 위에 역법 버튼을 둔 묶음. 화면에 바로 두면 휠만 둘 때와 같은 폭이고 시트에서는 시트 폭을 다 씀 */
+  [data-lsp-part="wheel-date-panel"] {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  [data-lsp-part="wheel-date-picker"] > [data-lsp-part="wheel-date-panel"] {
     inline-size: 288px;
     max-inline-size: 100%;
   }

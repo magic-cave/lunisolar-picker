@@ -51,6 +51,12 @@ type ClosedSheetCalendarRequestInput = {
   readonly value: string | null;
 };
 
+type ConfirmedDraft = {
+  // Goal: 시트 안에서 사용자가 버튼으로 고른 역법. 버튼을 쓰지 않았으면 undefined
+  readonly chosenCalendarId: CalendarId | undefined;
+  readonly shownValue: DateString;
+};
+
 type DraftStartInput = {
   readonly calendars: readonly CalendarSystem[];
   readonly constraints: DateConstraints;
@@ -58,6 +64,7 @@ type DraftStartInput = {
 };
 
 type InlineWheelProps = {
+  readonly isToggleShown: boolean;
   readonly labelProps: WheelLabelProps;
   readonly ref: Ref<{ focus(): void }>;
   readonly wheelProps: UseWheelDateProps;
@@ -65,16 +72,22 @@ type InlineWheelProps = {
 
 type SheetWheelDraftProps = {
   readonly initialValue: DateString | null;
+  readonly isToggleShown: boolean;
   readonly label: string;
   readonly labels: Pick<LocaleLabels, 'cancel' | 'confirm'>;
   readonly onCancel: () => void;
-  readonly onConfirm: (shownValue: DateString) => void;
+  readonly onConfirm: (confirmed: ConfirmedDraft) => void;
   readonly wheelProps: UseWheelDateProps;
 };
 
 type WheelColumnsProps = {
+  readonly hasAutofocus?: boolean | undefined;
   readonly labelProps: WheelLabelProps;
   readonly wheel: WheelDateApi;
+};
+
+type WheelPanelProps = WheelColumnsProps & {
+  readonly isToggleShown: boolean;
 };
 
 export interface WheelDatePickerProps extends UseWheelDateProps, PickerOpenProps {
@@ -92,6 +105,8 @@ export interface WheelDatePickerProps extends UseWheelDateProps, PickerOpenProps
   readonly ref?: Ref<{ focus(): void }> | undefined;
   readonly renderTrigger?: ((props: TriggerRenderProps) => ReactElement) | undefined;
   readonly separator?: string | undefined;
+  // Goal: 역법이 둘 이상이면 휠 위에 양력·음력 버튼을 보임. 정하지 않으면 앱이 entryCalendar를 넘길 때만 앱의 버튼이 있다고 보고 그리지 않음
+  readonly showsCalendarToggle?: boolean | undefined;
 }
 
 type WheelLabelProps = {
@@ -126,6 +141,7 @@ export const WheelDatePicker = (props: WheelDatePickerProps): ReactElement => {
     renderTrigger,
     required,
     separator,
+    showsCalendarToggle = props.entryCalendar === undefined,
     value,
     ...wheelProps
   } = props;
@@ -180,7 +196,9 @@ export const WheelDatePicker = (props: WheelDatePickerProps): ReactElement => {
   };
 
   // Goal: 확인은 시트에 보이는 날을 확정함. 굴리지 않았어도 보이는 날(값이 없으면 오늘, 제약 밖 값이면 잘린 날)이 지금 값과 다르면 알림 (계약 §3.3 #8, preflight 2.16)
-  const confirmShownValue = (shownValue: DateString): void => {
+  // Constraint: 시트에서 고른 역법은 확인해야 앱에 알림. 미리 알리면 취소한 뒤에도 앱의 entryCalendar가 바뀐 채 남음
+  const confirmDraft = ({ chosenCalendarId, shownValue }: ConfirmedDraft): void => {
+    if (chosenCalendarId === calendarIdOf(shownValue)) wheelProps.onEntryCalendarChange?.(chosenCalendarId);
     if (shownValue !== parsedValue) {
       changeValue(shownValue, {
         validity: dateValidityOf({ calendars: settings.calendars, constraints: props, value: shownValue }),
@@ -279,15 +297,17 @@ export const WheelDatePicker = (props: WheelDatePickerProps): ReactElement => {
             initialValue={parsedValue}
             label={labels.chooseDate}
             labels={labels}
+            isToggleShown={showsCalendarToggle}
             wheelProps={wheelProps}
             onCancel={() => setOpen(false)}
-            onConfirm={confirmShownValue}
+            onConfirm={confirmDraft}
           />
         </PickerSurface>
       ) : (
         <InlineWheel
           key={fieldKey}
           ref={fieldRef}
+          isToggleShown={showsCalendarToggle}
           labelProps={{ ...labelProps, 'aria-label': ariaLabel ?? labels.chooseDate }}
           wheelProps={{ ...wheelProps, onBlur, onInvalidValue, value: currentValue, onValueChange: changeValue }}
         />
@@ -327,15 +347,16 @@ const useClosedSheetCalendarRequest = ({
   });
 };
 
-const InlineWheel = ({ labelProps, ref, wheelProps }: InlineWheelProps): ReactElement => {
+const InlineWheel = ({ isToggleShown, labelProps, ref, wheelProps }: InlineWheelProps): ReactElement => {
   const wheel = useWheelDate(wheelProps);
   useImperativeHandle(ref, () => ({ focus: wheel.focus }), [wheel.focus]);
-  return <WheelColumns wheel={wheel} labelProps={labelProps} />;
+  return <WheelPanel wheel={wheel} labelProps={labelProps} isToggleShown={isToggleShown} />;
 };
 
 // Goal: 시트 안 휠은 굴리는 동안 값을 바꾸지 않고 확인을 눌러야 반영함. 시트가 닫히면 언마운트되어 임시 값도 버려짐
 const SheetWheelDraft = ({
   initialValue,
+  isToggleShown,
   label,
   labels,
   onCancel,
@@ -343,9 +364,11 @@ const SheetWheelDraft = ({
   wheelProps,
 }: SheetWheelDraftProps): ReactElement => {
   const settings = usePickerSettings(wheelProps);
+  const [chosenCalendarId, setChosenCalendarId] = useState<CalendarId | undefined>();
   // Constraint: 휠은 제약 밖 값을 잘라 보여도 원래 값으로 무효를 알리므로, 확인이 확정할 잘린 날에서 시작해 보이는 날과 무효 표시를 맞춤
   const wheel = useWheelDate({
     ...wheelProps,
+    onEntryCalendarChange: setChosenCalendarId,
     defaultValue: draftStartOf({ calendars: settings.calendars, constraints: wheelProps, value: initialValue }),
   });
   const shownValue = shownValueOf(wheel, settings.calendars);
@@ -354,8 +377,11 @@ const SheetWheelDraft = ({
     dateValidityOf({ calendars: settings.calendars, constraints: wheelProps, value: shownValue }).isValid;
   return (
     <>
-      <WheelColumns
+      {/* Goal: 버튼이 앞에 생겨도 시트는 전처럼 연도 열에서 시작함. 인라인 휠은 앱의 팝오버에 놓일 수 있어 첫 포커스를 가져가지 않음 */}
+      <WheelPanel
         wheel={wheel}
+        hasAutofocus
+        isToggleShown={isToggleShown}
         labelProps={{ id: undefined, 'aria-describedby': undefined, 'aria-label': label, 'aria-labelledby': undefined }}
       />
       <PickerFooter
@@ -364,19 +390,33 @@ const SheetWheelDraft = ({
         onCancel={onCancel}
         onConfirm={() => {
           // Constraint: 보이는 날을 적을 수 없으면 확인이 비활성이라 닿지 않음. 타입을 좁히려는 방어 검사
-          if (shownValue !== null) onConfirm(shownValue);
+          if (shownValue !== null) onConfirm({ chosenCalendarId, shownValue });
         }}
       />
     </>
   );
 };
 
-const WheelColumns = ({ labelProps, wheel }: WheelColumnsProps): ReactElement => (
+// Goal: 버튼이 있을 때만 휠을 묶어, 역법이 하나이거나 앱이 버튼을 그리는 화면의 DOM은 그대로 둠
+const WheelPanel = ({ hasAutofocus, isToggleShown, labelProps, wheel }: WheelPanelProps): ReactElement => {
+  if (!isToggleShown || wheel.context.calendars.length < 2) {
+    return <WheelColumns wheel={wheel} labelProps={labelProps} />;
+  }
+  return (
+    <div {...partAttributes('wheel-date-panel')}>
+      <Wheel.CalendarToggle wheel={wheel} />
+      <WheelColumns wheel={wheel} labelProps={labelProps} hasAutofocus={hasAutofocus} />
+    </div>
+  );
+};
+
+const WheelColumns = ({ hasAutofocus, labelProps, wheel }: WheelColumnsProps): ReactElement => (
   <Wheel.Root {...wheel.getWheelRootProps()} {...labelProps}>
     <Wheel.Column
       options={wheel.columns.years}
       value={wheel.fields.year}
       onValueChange={wheel.selectYear}
+      hasAutofocus={hasAutofocus}
       label={wheel.labels.year}
     />
     <Wheel.Column

@@ -15,6 +15,8 @@ import { DatePicker } from '@lunisolar-picker/react/pickers';
 
 Type the date digit by digit (`10142026` in `en`), paste it (`2026-10-14`, `2026.10.14`), or open the calendar. The field uses the numeric keypad on phones. When the picker has a value, a clear button appears next to the field.
 
+When [lunar dates](../../guides/lunar-calendar/) are on, solar and lunar buttons appear before the field. Press "Lunar" and type the birthday as it is written in the lunar calendar. The calendar then opens in the same mode. Switching inside the calendar moves an empty field along; once there is a value it only changes the view. _Added in 0.5.0._
+
 ## Props
 
 | Prop | Type | Default | Description |
@@ -35,7 +37,8 @@ Type the date digit by digit (`10142026` in `en`), paste it (`2026-10-14`, `2026
 | `placeholder` | `string` | | Text that `renderTrigger` receives for an empty value. |
 | `renderCell` | `(info: CellRenderInfo) => ReactNode` | | Draw the inside of each day cell. See [Calendar parts](../../parts/calendar/#rendering-a-day). |
 | `footer` | `ReactNode` | | Extra content under the calendar. |
-| `displayCalendar`, `defaultDisplayCalendar`, `onDisplayCalendarChange` | `'gregory' \| 'dangi'` | value's calendar | Which calendar the grid shows when lunar dates are enabled. |
+| `displayCalendar`, `defaultDisplayCalendar`, `onDisplayCalendarChange` | `'gregory' \| 'dangi'` | value's calendar | Which calendar the grid shows when lunar dates are enabled. The buttons before the field also call `onDisplayCalendarChange`. |
+| `showsCalendarToggle` | `boolean` | `true` | Show the solar and lunar buttons before the field when more than one calendar is enabled. With `false` the field and the calendar also switch independently. Never shown with `renderTrigger`. Added in 0.5.0. |
 | `getCellLabel` | `(cell) => string \| undefined` | | Extra words read by screen readers for a day. |
 | `name`, `form`, `required`, `disabled`, `readOnly`, `invalid` | | | Same meaning as on native inputs. `name` renders a hidden input with the value. |
 | `onBlur` | `() => void` | | Called once when focus leaves the whole picker. |

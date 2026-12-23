@@ -22,10 +22,22 @@ Each column is a `role="spinbutton"` with `aria-valuetext`, so a screen reader h
 
 For dates, `useWheelDate` builds the year, month and day options (including lunar leap months) and keeps them consistent; `WheelDatePicker` is built on it. For times, `useWheelTime` builds the hour and minute options at a `minuteStep`; `WheelTimePicker` is built on it.
 
+`Wheel.CalendarToggle` draws solar and lunar buttons for a date wheel. Pass it the `useWheelDate` result and place it outside `Wheel.Root`. _Added in 0.5.0._
+
+```tsx
+const wheel = useWheelDate({ value, onValueChange: setValue });
+
+<>
+  <Wheel.CalendarToggle wheel={wheel} />
+  <Wheel.Root {...wheel.getWheelRootProps()} aria-label="Birth date">…</Wheel.Root>
+</>;
+```
+
 | Part | Renders | Notes |
 |---|---|---|
 | `Root` | `div[role=group]` | Groups the columns. `disabled`, `readOnly` and `invalid` apply to every column. Give it an `aria-label`. |
-| `Column` | `div[role=spinbutton]` | `options` are `{ value, label, isDisabled }`, plus `value`, `onValueChange` and a required `label`. Selection is kept by value when options change. `renderItem(option, isSelected)` draws an option yourself. |
+| `Column` | `div[role=spinbutton]` | `options` are `{ value, label, isDisabled }`, plus `value`, `onValueChange` and a required `label`. Selection is kept by value when options change. `renderItem(option, isSelected)` draws an option yourself. `hasAutofocus` makes a popover or sheet open with this column focused (added in 0.5.0). |
 | `Item` | `div` | One option, rendered by `Column`. Use it directly only with `useWheel`. |
+| `CalendarToggle` | `div[role=group]` of `button[aria-pressed]` | Needs `wheel`, the `useWheelDate` result. Renders nothing unless a second calendar is enabled. Added in 0.5.0. |
 | `Highlight` | `div[aria-hidden]` | The band behind the selected row. |
 | `HiddenInput` | visually hidden `input` | Form participation for wheels you assemble yourself, with `useWheelDate().getHiddenInputProps()` or `useWheelTime().getHiddenInputProps()`. |

@@ -4,9 +4,11 @@ import { createRef, type FormEvent, type ReactElement, useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
+import { Popover } from '../index';
 import { clickNow } from '../testing/click-now';
 import { clickToFocus } from '../testing/click-to-focus';
 import { dispatchMousePointer } from '../testing/dispatch-mouse-pointer';
+import { calendarButtonIn, calendarButtonsIn, pressedCalendarIn } from '../testing/entry-calendar-button';
 import { expectNoAxeViolations } from '../testing/expect-accessible';
 import { focusDirectly } from '../testing/focus-directly';
 import { focusOnce } from '../testing/focus-once';
@@ -30,7 +32,9 @@ const FIELD_NAME = 'bornOn';
 // Goal: 속도 계산에 쓰이는 이벤트 간격을 만들어 놓은 뒤에도 관성으로 굴러가게 함
 const FLICK_MILLISECONDS = 30;
 const FORM_LABEL = '가입 정보';
+const NAME_LABEL = '이름';
 const OUTSIDE_BUTTON_LABEL = '바깥';
+const POPOVER_TRIGGER_LABEL = '가입 정보 열기';
 const SUBMIT_LABEL = '저장';
 // Goal: 시트 트리거 이름은 "보이는 값 + 동작 라벨"이므로 동작 라벨로 끝나는지로 찾음
 const TRIGGER_NAME = endsWith(ko.labels.chooseDate);
@@ -730,6 +734,138 @@ describe('WheelDatePicker', () => {
           .toEqual([[null, { validity: { isValid: false, reasons: ['outside-calendar-range'] } }]]);
       },
     );
+  });
+
+  describe('solar and lunar buttons', () => {
+    const TOGGLE = 'wheel-calendar-toggle';
+    const { dangi: LUNAR_NAME, gregory: SOLAR_NAME } = ko.calendarNames;
+    const LEAP_FIFTH_MONTH = ko.formatMonthName({ year: 1990, monthCode: 'M05L' }, 'dangi');
+    const monthOptions = (): (string | null)[] =>
+      Array.from(
+        document
+          .querySelectorAll('[data-lsp-part="wheel-column"]')[1]
+          ?.querySelectorAll('[data-lsp-part="wheel-item"]') ?? [],
+        (item) => item.textContent,
+      );
+    const openWheel = async (screen: Awaited<ReturnType<typeof renderPicker>>): Promise<void> => {
+      await screen.getByRole('button', { name: TRIGGER_NAME }).click();
+      await expect.element(screen.getByRole('spinbutton', { name: ko.labels.year })).toBeInTheDocument();
+    };
+
+    it('lists the leap month of the year after switching an inline wheel', async () => {
+      const onEntryCalendarChange = vi.fn();
+      const onValueChange = vi.fn();
+      await render(<LunarPicker defaultValue="1990-06-23" {...{ onEntryCalendarChange, onValueChange }} />);
+      expect(monthOptions()).not.toContain(LEAP_FIFTH_MONTH);
+
+      await userEvent.click(calendarButtonIn(TOGGLE, 'dangi'));
+
+      await expect.poll(monthOptions).toContain(LEAP_FIFTH_MONTH);
+      expect(pressedCalendarIn(TOGGLE)).toBe(LUNAR_NAME);
+      expect(onEntryCalendarChange.mock.calls).toEqual([['dangi']]);
+      await expect.poll(() => onValueChange.mock.calls).toEqual([['1990-06-23[u-ca=dangi]', VALID_DETAILS]]);
+    });
+
+    it('switches only the draft in a sheet and reports the calendar and the value on confirm', async () => {
+      const onEntryCalendarChange = vi.fn();
+      const onValueChange = vi.fn();
+      const screen = await render(
+        <LunarPicker presentation="sheet" initialValue="1990-06-23" {...{ onEntryCalendarChange, onValueChange }} />,
+      );
+      expect(calendarButtonsIn(TOGGLE)).toEqual([]);
+      await openWheel(screen);
+
+      await userEvent.click(calendarButtonIn(TOGGLE, 'dangi'));
+
+      await expect.poll(monthOptions).toContain(LEAP_FIFTH_MONTH);
+      await settleEffects();
+      expect(onEntryCalendarChange).not.toHaveBeenCalled();
+      expect(onValueChange).not.toHaveBeenCalled();
+      clickNow(screen.getByRole('button', { name: ko.labels.confirm }).element());
+      await expect.element(screen.getByRole('dialog')).not.toBeInTheDocument();
+      expect(onEntryCalendarChange.mock.calls).toEqual([['dangi']]);
+      expect(onValueChange.mock.calls).toEqual([['1990-06-23[u-ca=dangi]', VALID_DETAILS]]);
+    });
+
+    it('keeps the value and the calendar when the sheet is cancelled after a switch', async () => {
+      const onEntryCalendarChange = vi.fn();
+      const onValueChange = vi.fn();
+      const screen = await render(
+        <LunarPicker presentation="sheet" initialValue="1990-06-23" {...{ onEntryCalendarChange, onValueChange }} />,
+      );
+      await openWheel(screen);
+      await userEvent.click(calendarButtonIn(TOGGLE, 'dangi'));
+      await expect.poll(() => pressedCalendarIn(TOGGLE)).toBe(LUNAR_NAME);
+
+      clickNow(screen.getByRole('button', { name: ko.labels.cancel }).element());
+      await expect.element(screen.getByRole('dialog')).not.toBeInTheDocument();
+      await openWheel(screen);
+
+      expect(pressedCalendarIn(TOGGLE)).toBe(SOLAR_NAME);
+      expect(onEntryCalendarChange).not.toHaveBeenCalled();
+      expect(onValueChange).not.toHaveBeenCalled();
+    });
+
+    it.each(['inline', 'sheet'] as const)(
+      'draws no buttons when the app sets entryCalendar, unless asked to (%s)',
+      async (presentation) => {
+        const props = { entryCalendar: 'dangi', presentation } as const;
+        const screen = await render(<LunarPicker {...props} />);
+        if (presentation === 'sheet') await openWheel(screen);
+        expect(calendarButtonsIn(TOGGLE)).toEqual([]);
+
+        await screen.rerender(<LunarPicker {...props} showsCalendarToggle />);
+
+        await expect.poll(() => pressedCalendarIn(TOGGLE)).toBe(LUNAR_NAME);
+      },
+    );
+
+    it('draws no buttons or wrapper when showsCalendarToggle is false or there is one calendar', async () => {
+      await render(<LunarPicker showsCalendarToggle={false} />);
+      await renderPicker(<WheelDatePicker />);
+
+      expect(calendarButtonsIn(TOGGLE)).toEqual([]);
+      expect(document.querySelector('[data-lsp-part="wheel-date-panel"]')).toBeNull();
+    });
+
+    it.each([
+      ['disabled', { disabled: true }],
+      ['read-only', { readOnly: true }],
+    ])('ignores a press and says so to assistive technology while %s', async (_, props) => {
+      const onValueChange = vi.fn();
+      await render(<LunarPicker initialValue="1990-06-23" onValueChange={onValueChange} {...props} />);
+      const lunarButton = calendarButtonIn(TOGGLE, 'dangi');
+      expect(lunarButton.getAttribute('aria-disabled')).toBe('true');
+
+      lunarButton.click();
+      await settleEffects();
+
+      expect(pressedCalendarIn(TOGGLE)).toBe(SOLAR_NAME);
+      expect(onValueChange).not.toHaveBeenCalled();
+    });
+
+    it('leaves the first focus of an app popover to the control before an inline wheel', async () => {
+      const screen = await render(
+        <Popover.Root>
+          <Popover.Trigger>{POPOVER_TRIGGER_LABEL}</Popover.Trigger>
+          <Popover.Content aria-label={FORM_LABEL}>
+            <input aria-label={NAME_LABEL} />
+            <LunarPicker />
+          </Popover.Content>
+        </Popover.Root>,
+      );
+
+      await screen.getByRole('button', { name: POPOVER_TRIGGER_LABEL }).click();
+
+      await expect.element(screen.getByRole('textbox', { name: NAME_LABEL })).toHaveFocus();
+      expect(calendarButtonsIn(TOGGLE)).toHaveLength(2);
+    });
+
+    it('has no axe violations inline', async () => {
+      await render(<LunarPicker initialValue="1990-06-23" />);
+
+      await expectNoAxeViolations(document.body);
+    });
   });
 
   describe('form', () => {

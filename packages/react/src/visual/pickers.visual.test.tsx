@@ -1,5 +1,5 @@
 import '@lunisolar-picker/theme/mono.css';
-import type { ReactElement } from 'react';
+import type { CSSProperties, ReactElement } from 'react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { page } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
@@ -90,6 +90,17 @@ const SUBJECTS: readonly Subject[] = [
     ),
   },
   { name: 'wheel-date-picker', hasPopover: false, element: <WheelDatePicker defaultValue="1990-03-15" /> },
+  {
+    name: 'date-picker-lunar',
+    hasPopover: false,
+    element: <DatePicker presentation="popover" defaultValue="1990-06-23[u-ca=dangi]" />,
+  },
+  {
+    name: 'wheel-date-picker-lunar-sheet',
+    hasPopover: true,
+    element: <WheelDatePicker presentation="sheet" defaultOpen defaultValue="1990-06-23[u-ca=dangi]" />,
+    stageStyle: { inset: 0, position: 'fixed' },
+  },
   { name: 'wheel-time-picker', hasPopover: false, element: <WheelTimePicker defaultValue="09:30" /> },
 ];
 const THEMES = ['light', 'dark'] as const;
@@ -99,6 +110,8 @@ type Subject = {
   // Goal: 처음부터 열린 팝오버가 포털로 그려질 때까지 기다린 뒤 찍음
   readonly hasPopover: boolean;
   readonly name: string;
+  // Goal: 시트는 화면 폭을 다 쓰므로 무대도 화면을 채워 시트가 잘리지 않게 함
+  readonly stageStyle?: CSSProperties | undefined;
   readonly viewport?: Viewport | undefined;
 };
 
@@ -128,11 +141,11 @@ afterEach(async () => {
 });
 
 describe.each(THEMES)('pickers in %s mode', (theme) => {
-  it.each(SUBJECTS)('$name', async ({ element, hasPopover, name, viewport }) => {
+  it.each(SUBJECTS)('$name', async ({ element, hasPopover, name, stageStyle, viewport }) => {
     document.documentElement.setAttribute('data-theme', theme);
     if (viewport) await page.viewport(viewport.width, viewport.height);
     await render(
-      <div data-testid={STAGE_ID} style={{ padding: 16, minHeight: 480, background: 'var(--lsp-bg)' }}>
+      <div data-testid={STAGE_ID} style={{ padding: 16, minHeight: 480, background: 'var(--lsp-bg)', ...stageStyle }}>
         <KoreanProvider hasLunar>{element}</KoreanProvider>
       </div>,
     );
