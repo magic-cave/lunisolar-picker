@@ -1,4 +1,4 @@
-import { parseDate } from '@lunisolar-picker/calendar';
+import { type DateString, type MonthCode, parseDate } from '@lunisolar-picker/calendar';
 import { dangi } from '@lunisolar-picker/calendar/dangi';
 import { en } from '@lunisolar-picker/core/locales/en';
 import { ko } from '@lunisolar-picker/core/locales/ko';
@@ -26,6 +26,17 @@ type ControlledHandlers = {
 type ControlledProbeProps = Omit<UseWheelDateProps, 'value'> & {
   readonly initialValue: string | null;
   readonly resetValue?: string | null | undefined;
+};
+
+type JourneyStep =
+  | { readonly year: number }
+  | { readonly month: MonthCode }
+  | { readonly day: number }
+  | { readonly calendar: 'dangi' | 'gregory' }
+  | { readonly value: string | null };
+
+type JourneyProbeProps = Omit<UseWheelDateProps, 'calendars'> & {
+  readonly steps: readonly JourneyStep[];
 };
 
 type ProbeSnapshot = {
@@ -81,6 +92,57 @@ const ControlledProbe = ({ initialValue, resetValue = null, onValueChange, ...pr
   );
 };
 
+const dateStringOf = (value: string): DateString => {
+  const parsed = parseDate(value, { calendars: [dangi] });
+  if (!parsed.isOk) throw new Error(`unreadable test date: ${value}`);
+  return parsed.value.value;
+};
+
+const JourneyProbe = ({ steps, ...props }: JourneyProbeProps) => {
+  const wheelDate = useWheelDate({ calendars: [dangi], today: '2026-10-14', ...props });
+  const takeStep = (step: JourneyStep): void => {
+    if ('year' in step) wheelDate.selectYear(step.year);
+    else if ('month' in step) wheelDate.selectMonth(step.month);
+    else if ('day' in step) wheelDate.selectDay(step.day);
+    else if ('calendar' in step) wheelDate.setEntryCalendar(step.calendar);
+    else wheelDate.setValue(step.value === null ? null : dateStringOf(step.value));
+  };
+  return (
+    <>
+      <Wheel.HiddenInput {...wheelDate.getHiddenInputProps()} />
+      {steps.map((step) => (
+        <button key={JSON.stringify(step)} type="button" onClick={() => takeStep(step)}>
+          {JSON.stringify(step)}
+        </button>
+      ))}
+    </>
+  );
+};
+
+const ControlledJourneyProbe = ({
+  initialValue,
+  onValueChange,
+  parentValue,
+  ...props
+}: Omit<JourneyProbeProps, 'value'> & { readonly initialValue: string; readonly parentValue?: string | undefined }) => {
+  const [value, setValue] = useState<string | null>(initialValue);
+  return (
+    <>
+      <JourneyProbe
+        {...props}
+        value={value}
+        onValueChange={(next, details) => {
+          setValue(next);
+          onValueChange?.(next, details);
+        }}
+      />
+      <button type="button" onClick={() => setValue(parentValue ?? null)}>
+        Parent value
+      </button>
+    </>
+  );
+};
+
 // Goal: 앱(M4)이 하듯 useWheelDate 결과로 Wheel 부품을 그림. 상태 prop 전파·폼 연결을 실제 열로 검증함
 const WheelDateColumns = (props: UseWheelDateProps) => {
   const wheelDate = useWheelDate(props);
@@ -111,6 +173,16 @@ const WheelDateColumns = (props: UseWheelDateProps) => {
     </>
   );
 };
+
+const pressSteps = async (screen: Awaited<ReturnType<typeof render>>, steps: readonly JourneyStep[]): Promise<void> => {
+  for (const step of steps) {
+    await screen.getByRole('button', { name: JSON.stringify(step), exact: true }).click();
+    await settleEffects();
+  }
+};
+
+const reportedValues = (onValueChange: ReturnType<typeof vi.fn>): unknown[] =>
+  onValueChange.mock.calls.map(([value]) => value);
 
 const waitForSnap = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, SNAP_WAIT_MILLISECONDS));
 
@@ -224,6 +296,202 @@ describe('useWheelDate', () => {
       expect(snapshot.value).toBe('1990-06-23[u-ca=dangi]');
       expect(snapshot.yearCount).toBe(0);
       expect(onValueChange.mock.calls).toEqual([]);
+    });
+  });
+
+  describe('turning past a year and back', () => {
+    it.each<
+      readonly [name: string, props: UseWheelDateProps, steps: readonly JourneyStep[], reported: readonly string[]]
+    >([
+      [
+        'a leap month',
+        { defaultValue: '1990-06-23[u-ca=dangi]' },
+        [{ year: 1991 }, { year: 1990 }],
+        ['1991-06-12[u-ca=dangi]', '1990-06-23[u-ca=dangi]'],
+      ],
+      [
+        'a lunar 30th',
+        { defaultValue: '1990-09-18[u-ca=dangi]' },
+        [{ year: 1991 }, { year: 1990 }],
+        ['1991-09-07[u-ca=dangi]', '1990-09-18[u-ca=dangi]'],
+      ],
+      [
+        'a lunar 30th after a shorter month',
+        { defaultValue: '1990-09-18[u-ca=dangi]' },
+        [{ month: 'M06' }, { month: 'M07' }],
+        ['1990-08-19[u-ca=dangi]', '1990-09-18[u-ca=dangi]'],
+      ],
+      ['29 February', { defaultValue: '2024-02-29' }, [{ year: 2025 }, { year: 2024 }], ['2025-02-28', '2024-02-29']],
+      [
+        'a 31st after a shorter month',
+        { defaultValue: '2026-01-31' },
+        [{ month: 'M04' }, { month: 'M05' }],
+        ['2026-04-30', '2026-05-31'],
+      ],
+      [
+        'the month and day that max cut off',
+        { defaultValue: '1990-12-25', max: '2026-10-14' },
+        [{ year: 2026 }, { year: 1990 }],
+        ['2026-10-14', '1990-12-25'],
+      ],
+    ])('restores %s and reports each stop once', async (_, props, steps, reported) => {
+      const onValueChange = vi.fn();
+      const screen = await render(<JourneyProbe {...props} steps={steps} onValueChange={onValueChange} />);
+
+      await pressSteps(screen, steps);
+
+      expect(reportedValues(onValueChange)).toEqual(reported);
+    });
+
+    it.each<
+      readonly [name: string, props: UseWheelDateProps, steps: readonly JourneyStep[], reported: readonly string[]]
+    >([
+      [
+        'a month chosen in the other year instead of the leap month',
+        { defaultValue: '1990-06-23[u-ca=dangi]' },
+        [{ year: 1991 }, { month: 'M06' }, { year: 1990 }],
+        ['1991-06-12[u-ca=dangi]', '1991-07-12[u-ca=dangi]', '1990-07-22[u-ca=dangi]'],
+      ],
+      [
+        'a day chosen in the other year, in the leap month',
+        { defaultValue: '1990-06-23[u-ca=dangi]' },
+        [{ year: 1991 }, { day: 20 }, { year: 1990 }],
+        ['1991-06-12[u-ca=dangi]', '1991-07-01[u-ca=dangi]', '1990-07-12[u-ca=dangi]'],
+      ],
+      [
+        'a day chosen in the month that max moved to',
+        { defaultValue: '1990-12-25', max: '2026-10-14' },
+        [{ year: 2026 }, { day: 5 }],
+        ['2026-10-14', '2026-10-05'],
+      ],
+    ])('keeps %s', async (_, props, steps, reported) => {
+      const onValueChange = vi.fn();
+      const screen = await render(<JourneyProbe {...props} steps={steps} onValueChange={onValueChange} />);
+
+      await pressSteps(screen, steps);
+
+      expect(reportedValues(onValueChange)).toEqual(reported);
+    });
+
+    it('restores the 29th when the parent returns every reported value', async () => {
+      const onValueChange = vi.fn();
+      const steps = [{ year: 2025 }, { year: 2024 }];
+      const screen = await render(
+        <ControlledJourneyProbe initialValue="2024-02-29" steps={steps} onValueChange={onValueChange} />,
+      );
+
+      await pressSteps(screen, steps);
+
+      expect(reportedValues(onValueChange)).toEqual(['2025-02-28', '2024-02-29']);
+    });
+
+    it('starts over from another value the parent gives', async () => {
+      const onValueChange = vi.fn();
+      const steps = [{ year: 2025 }, { year: 2024 }];
+      const screen = await render(
+        <ControlledJourneyProbe
+          initialValue="2024-02-29"
+          parentValue="2023-02-28"
+          steps={steps}
+          onValueChange={onValueChange}
+        />,
+      );
+      await pressSteps(screen, [{ year: 2025 }]);
+
+      await screen.getByRole('button', { name: 'Parent value' }).click();
+      await settleEffects();
+      await pressSteps(screen, [{ year: 2024 }]);
+
+      expect(reportedValues(onValueChange)).toEqual(['2025-02-28', '2024-02-28']);
+    });
+
+    it.each<
+      readonly [name: string, defaultValue: string, steps: readonly JourneyStep[], reported: readonly (string | null)[]]
+    >([
+      [
+        'the app sets a value',
+        '2024-02-29',
+        [{ year: 2025 }, { value: '2023-02-28' }, { year: 2024 }],
+        ['2025-02-28', '2023-02-28', '2024-02-28'],
+      ],
+      [
+        'the app clears the value',
+        '2024-02-29',
+        [{ year: 2025 }, { value: null }, { year: 2024 }],
+        ['2025-02-28', null, '2024-02-28'],
+      ],
+      [
+        'the user switches the calendar and back',
+        '1990-06-23[u-ca=dangi]',
+        [{ year: 1991 }, { calendar: 'gregory' }, { calendar: 'dangi' }, { year: 1990 }],
+        ['1991-06-12[u-ca=dangi]', '1991-06-12', '1991-06-12[u-ca=dangi]', '1990-05-24[u-ca=dangi]'],
+      ],
+    ])('starts over from the shown date after %s', async (_, defaultValue, steps, reported) => {
+      const onValueChange = vi.fn();
+      const screen = await render(
+        <JourneyProbe defaultValue={defaultValue} steps={steps} onValueChange={onValueChange} />,
+      );
+
+      await pressSteps(screen, steps);
+
+      expect(reportedValues(onValueChange)).toEqual(reported);
+    });
+
+    it('starts over from the default value after a form reset', async () => {
+      const onValueChange = vi.fn();
+      const steps = [{ year: 2024 }, { day: 29 }, { year: 2025 }];
+      const screen = await render(
+        <form aria-label="Profile">
+          <JourneyProbe name="birthDate" defaultValue="2025-02-28" steps={steps} onValueChange={onValueChange} />
+        </form>,
+      );
+      await pressSteps(screen, steps);
+      onValueChange.mockClear();
+
+      formElementOf(screen.getByRole('form')).reset();
+      await settleEffects();
+      await pressSteps(screen, [{ year: 2024 }]);
+
+      expect(reportedValues(onValueChange)).toEqual(['2024-02-28']);
+    });
+
+    it('keeps the leap month when the app names the calendar the wheel already uses', async () => {
+      const onValueChange = vi.fn();
+      const steps = [{ year: 1991 }, { year: 1990 }];
+      const props = { defaultValue: '1990-06-23[u-ca=dangi]', onValueChange, steps };
+      const screen = await render(<JourneyProbe {...props} entryCalendar="gregory" />);
+      await pressSteps(screen, [{ year: 1991 }]);
+
+      await screen.rerender(<JourneyProbe {...props} entryCalendar="dangi" />);
+      await pressSteps(screen, [{ year: 1990 }]);
+
+      expect(reportedValues(onValueChange)).toEqual(['1991-06-12[u-ca=dangi]', '1990-06-23[u-ca=dangi]']);
+    });
+
+    it('starts over from the solar date after the app removes the lunar calendar', async () => {
+      const props = { defaultValue: '1990-09-18[u-ca=dangi]', today: '2026-10-14' };
+      const screen = await render(<WheelDateProbe {...props} calendars={[dangi]} />);
+      await screen.getByRole('button', { name: '1991' }).click();
+      await expect.poll(async () => (await readProbe(screen)).value).toBe('1991-09-07[u-ca=dangi]');
+
+      await screen.rerender(<WheelDateProbe {...props} />);
+      await screen.getByRole('button', { name: 'February' }).click();
+
+      await expect.poll(async () => (await readProbe(screen)).value).toBe('1991-02-07');
+    });
+
+    it('turns the drawn columns back to the 29th', async () => {
+      const screen = await render(<WheelDateColumns defaultValue="2024-02-29" today="2026-10-14" />);
+      await focusOnce(screen.getByRole('spinbutton', { name: en.labels.year }));
+
+      await userEvent.keyboard('{ArrowDown}');
+      await expect.element(screen.getByRole('status')).toHaveTextContent('2025-02-28');
+      await userEvent.keyboard('{ArrowUp}');
+
+      await expect.element(screen.getByRole('status')).toHaveTextContent('2024-02-29');
+      await expect
+        .element(screen.getByRole('spinbutton', { name: en.labels.day }))
+        .toHaveAttribute('aria-valuenow', '28');
     });
   });
 

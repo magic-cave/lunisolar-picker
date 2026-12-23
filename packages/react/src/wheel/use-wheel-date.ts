@@ -46,6 +46,9 @@ type InitialPositionInput = {
   readonly value: DateString | null;
 };
 
+// Goal: 연도를 지나쳤다 되돌리면 잘리기 전에 고른 윤달·30일이 돌아오게, 사용자가 뜻한 월·일을 보이는 날과 따로 기억함
+type IntendedMonthDay = Pick<DateFields, 'day' | 'monthCode'>;
+
 type ValidityInput = {
   readonly constraints: ResolvedConstraints;
   readonly position: WheelDatePosition;
@@ -55,7 +58,13 @@ type ValidityInput = {
 // Goal: 값이 없어도 휠은 늘 어떤 날을 보여줌. 사용자가 고르기 전까지 공개 값은 null (preflight 2.12)
 // Constraint: 부모가 준 값은 제약 밖이어도 그대로 둠(값 우선, 콜백 없음). 휠에 보이는 날만 제약 범위로 자름
 type WheelDatePosition =
-  | { readonly calendarId: CalendarId; readonly epochDay: EpochDay; readonly hasSelection: true }
+  | {
+      readonly calendarId: CalendarId;
+      readonly epochDay: EpochDay;
+      readonly hasSelection: true;
+      // Constraint: 사용자가 열을 돌린 위치에만 있음. 부모 값·역법 전환·지우기·초기화로 만든 위치에는 없어 보이는 날에서 새로 시작함
+      readonly intended?: IntendedMonthDay;
+    }
   | {
       readonly calendarId: CalendarId;
       // Constraint: null이면 휠이 아직 어떤 날에도 선 적이 없어 initialDate에, 없으면 렌더마다 지금의 오늘에 섬. 서버 렌더의 UTC 오늘을 상태에 굳히면 hydration 뒤 브라우저의 오늘로 바뀌지 않음
@@ -137,7 +146,7 @@ export const useWheelDate = (props: UseWheelDateProps): WheelDateApi => {
   // Constraint: 완성형 picker처럼 부모가 같은 렌더에서 값을 양력으로 옮겨 주면 그 값을 그대로 받아, 비웠다가 다시 채우며 알리지 않음 (계약 §3.3 #6)
   if (providedCalendar === undefined) {
     setPosition(
-      controlled.isControlled ? controlledPositionOf(controlled.value) : { ...position, calendarId: gregory.id },
+      controlled.isControlled ? controlledPositionOf(controlled.value) : restatedPositionOf(position, gregory.id),
     );
   }
   const bounds = useMemo(() => boundsFor(calendar, context.constraints), [calendar, context.constraints]);
@@ -166,20 +175,22 @@ export const useWheelDate = (props: UseWheelDateProps): WheelDateApi => {
   // Constraint: 렌더의 fields가 아니라 직전 위치에서 숫자를 읽음. 앱이 같은 처리에서 setValue 뒤에 역법을 바꾸면 방금 넣은 값이 옛 숫자로 덮이기 때문
   const switchCalendar = (calendarId: CalendarId): void =>
     setPosition((previous) => {
+      // Constraint: 앱이 이미 쓰는 역법을 다시 알려 준 것은 전환이 아니므로 뜻한 월·일을 지우지 않음
+      if (previous.calendarId === calendarId) return previous;
       const nextCalendar = settings.calendars.find((candidate) => candidate.id === calendarId);
-      if (props.calendarSwitch !== 'keep-numbers' || nextCalendar === undefined || previous.calendarId === calendarId) {
-        return { ...previous, calendarId };
+      if (props.calendarSwitch !== 'keep-numbers' || nextCalendar === undefined) {
+        return restatedPositionOf(previous, calendarId);
       }
       const previousCalendar = settings.calendars.find((candidate) => candidate.id === previous.calendarId) ?? gregory;
       const previousBounds = boundsFor(previousCalendar, context.constraints);
       // Constraint: 고를 날이 없는 휠은 역법 첫날을 보일 뿐이라 그 숫자를 옮기지 않음
-      if (previousBounds.min > previousBounds.max) return { ...previous, calendarId };
+      if (previousBounds.min > previousBounds.max) return restatedPositionOf(previous, calendarId);
       const shownFields = fieldsOf(
         previousCalendar,
         clampEpochDay(previous.epochDay ?? restingEpochDay, previousBounds),
       );
       const epochDay = nearestEpochDay(nextCalendar, shownFields, boundsFor(nextCalendar, context.constraints));
-      return { ...previous, calendarId, epochDay };
+      return { calendarId, epochDay, hasSelection: previous.hasSelection };
     });
 
   // Constraint: 마운트 때 값의 역법과 entryCalendar가 달라도 값의 역법을 유지함. prop이 실제로 바뀔 때만 명시적 요청으로 보고 휠의 역법을 바꿈 (계약 §3.3)
@@ -196,7 +207,9 @@ export const useWheelDate = (props: UseWheelDateProps): WheelDateApi => {
   const moveTo = (next: DateString | null): void =>
     setPosition((previous) => {
       if (next !== null) return selectedPositionOf(next);
-      return previous.hasSelection ? { ...previous, hasSelection: false } : previous;
+      return previous.hasSelection
+        ? { calendarId: previous.calendarId, epochDay: previous.epochDay, hasSelection: false }
+        : previous;
     });
 
   useValueBridge<DateString>({
@@ -209,13 +222,18 @@ export const useWheelDate = (props: UseWheelDateProps): WheelDateApi => {
   });
 
   // Goal: 연·월을 바꿔 사라진 윤달·30일은 가장 가까운 날로 맞추고, 제약 범위 밖이면 경계로 붙임 (스펙 5.4)
-  const selectFields = (nextFields: DateFields): void => {
+  const selectFields = (nextFields: DateFields, nextIntended: IntendedMonthDay): void => {
     if (!hasSelectableDay) return;
     setPosition({
       calendarId: calendar.id,
       epochDay: nearestEpochDay(calendar, nextFields, bounds),
       hasSelection: true,
+      intended: nextIntended,
     });
+  };
+  const intended: IntendedMonthDay = (position.hasSelection ? position.intended : undefined) ?? {
+    monthCode,
+    day: fields.day,
   };
 
   // Constraint: 입력 부품은 부모가 거부해도 되돌리지 않음(useValueBridge와 같은 정책). 사용자가 바꾼 역법은 바로 반영하고 알림
@@ -258,9 +276,11 @@ export const useWheelDate = (props: UseWheelDateProps): WheelDateApi => {
     isReadOnly,
     entryCalendarId: calendar.id,
     labels: { year: settings.locale.labels.year, month: settings.locale.labels.month, day: settings.locale.labels.day },
-    selectYear: (nextYear) => selectFields({ ...fields, year: nextYear }),
-    selectMonth: (nextMonthCode) => selectFields({ ...fields, monthCode: nextMonthCode }),
-    selectDay: (day) => selectFields({ ...fields, day }),
+    // Constraint: 돌린 열보다 큰 단위는 화면에 보이는 값을 씀. 범위 끝에서 10월로 잘려 보일 때 고른 5일은 기억한 12월이 아니라 10월 5일이어야 함
+    selectYear: (nextYear) => selectFields({ ...intended, year: nextYear }, intended),
+    selectMonth: (nextMonthCode) =>
+      selectFields({ year, monthCode: nextMonthCode, day: intended.day }, { ...intended, monthCode: nextMonthCode }),
+    selectDay: (day) => selectFields({ ...fields, day }, { ...intended, day }),
     setEntryCalendar,
     setValue,
     focus,
@@ -289,6 +309,10 @@ const controlledPositionOf = (value: DateString | null): WheelDatePosition =>
 
 const initialPositionOf = ({ emptyCalendarId, value }: InitialPositionInput): WheelDatePosition =>
   value === null ? { calendarId: emptyCalendarId, epochDay: null, hasSelection: false } : selectedPositionOf(value);
+
+// Goal: 같은 날을 다른 역법으로 다시 적음. 뜻한 월·일은 이전 역법의 숫자라 가져가지 않음
+const restatedPositionOf = (position: WheelDatePosition, calendarId: CalendarId): WheelDatePosition =>
+  position.hasSelection ? { calendarId, epochDay: position.epochDay, hasSelection: true } : { ...position, calendarId };
 
 const selectedPositionOf = (value: DateString): WheelDatePosition => ({
   calendarId: calendarIdOf(value),
