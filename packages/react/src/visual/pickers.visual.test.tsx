@@ -134,6 +134,12 @@ const expectSurfacesInsideStage = (): void => {
   });
 };
 
+// Goal: 시트가 아래에서 올라오는 도중에 찍히면 무대 밖으로 나간 것으로 보이므로 움직임이 끝난 뒤 찍음
+const waitForSurfaceAnimations = async (): Promise<void> => {
+  const surfaces = Array.from(document.querySelectorAll('[role="dialog"]'));
+  await Promise.all(surfaces.flatMap((surface) => surface.getAnimations()).map((animation) => animation.finished));
+};
+
 // Constraint: 팝오버는 body로 포털되므로 무대가 아니라 html에 테마를 둠. 무대에만 두면 다크 기준 이미지에 밝은 팝오버가 찍힘 (preflight 2.17, 계약 §4)
 afterEach(async () => {
   document.documentElement.removeAttribute('data-theme');
@@ -149,7 +155,10 @@ describe.each(THEMES)('pickers in %s mode', (theme) => {
         <KoreanProvider hasLunar>{element}</KoreanProvider>
       </div>,
     );
-    if (hasPopover) await expect.element(page.getByRole('dialog')).toBeVisible();
+    if (hasPopover) {
+      await expect.element(page.getByRole('dialog')).toBeVisible();
+      await waitForSurfaceAnimations();
+    }
 
     expectSurfacesInsideStage();
     await expect.element(page.getByTestId(STAGE_ID)).toMatchScreenshot(`${name}-${theme}`);

@@ -1189,9 +1189,28 @@
     gap: 6px;
   }
 
-  /* 역법 버튼까지 한 줄에 들어가지 않는 좁은 화면에서는 버튼이 입력 칸 윗줄로 올라감. data-calendar는 버튼이 있을 때만 붙음 */
+  /* data-calendar는 역법 버튼이 있을 때만 붙음. 좁은 칸에 놓이면 줄을 바꿈 */
   [data-lsp-part="date-picker"][data-calendar] {
     flex-wrap: wrap;
+  }
+
+  /* 앱이 입력 칸에 width: 100%를 줘도 달력 버튼이 다음 줄로 밀리지 않게 남는 폭만 채움 */
+  [data-lsp-part="date-picker"][data-calendar] > [data-lsp-part="date-field"] {
+    flex: 1 1 0;
+    min-inline-size: min-content;
+  }
+
+  /* 휴대폰 폭에서는 넷이 한 줄에 들어가지 않아 맨 끝의 달력 버튼만 떨어짐. 역법 버튼만 윗줄에 두고 나머지는 한 줄로 묶음 */
+  @media (max-width: 599px) {
+    [data-lsp-part="date-picker"][data-calendar] {
+      display: inline-grid;
+      grid-template-columns: minmax(0, 1fr) auto auto;
+    }
+
+    [data-lsp-part="date-picker"][data-calendar] > [data-lsp-part="date-field-calendar-toggle"] {
+      grid-column: 1 / -1;
+      justify-self: start;
+    }
   }
 
   [data-lsp-part="date-time-field"] > [data-lsp-part="popover-trigger"] {

@@ -854,7 +854,9 @@ describe('DatePicker', () => {
       await renderLunarPicker({ defaultValue: '1990-05-24', onValueChange });
       const lunarButton = calendarButtonIn(FIELD_TOGGLE, 'dangi');
 
-      await userEvent.click(lunarButton);
+      // Constraint: Safari는 버튼을 눌러도 포커스를 주지 않으므로 키보드로 누름
+      lunarButton.focus();
+      await userEvent.keyboard('{Enter}');
 
       await expect.poll(() => onValueChange.mock.calls).toEqual([['1990-05-24[u-ca=dangi]', VALID_DETAILS]]);
       expect(document.activeElement).toBe(lunarButton);
