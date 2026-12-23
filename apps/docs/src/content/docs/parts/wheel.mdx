@@ -22,6 +22,8 @@ Each column is a `role="spinbutton"` with `aria-valuetext`, so a screen reader h
 
 For dates, `useWheelDate` builds the year, month and day options (including lunar leap months) and keeps them consistent; `WheelDatePicker` is built on it. For times, `useWheelTime` builds the hour and minute options at a `minuteStep`; `WheelTimePicker` is built on it.
 
+`useWheelDate({ initialDate: '1990-01-01' })` starts an empty wheel on that date instead of today, without setting a value. _Added in 0.5.0._
+
 The result of `useWheelDate` also has `setValue(value)`, which turns all three columns to a date at once. _Added in 0.5.0._
 
 `Wheel.CalendarToggle` draws solar and lunar buttons for a date wheel. Pass it the `useWheelDate` result and place it outside `Wheel.Root`. _Added in 0.5.0._

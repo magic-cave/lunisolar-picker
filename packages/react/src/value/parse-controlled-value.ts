@@ -2,6 +2,8 @@ import {
   type CalendarSystem,
   type DateRangeValue,
   type DateString,
+  type EpochDay,
+  epochDayOf,
   type MonthString,
   normalizeDateRange,
   parseDate,
@@ -35,6 +37,15 @@ export const parseOptionalDate = (
 ): ParsedControlledValue<DateString> => {
   if (input === undefined || input === null || input === '') return EMPTY;
   return fromParseResult(parseDate(input, { calendars }));
+};
+
+// Goal: 값이 없을 때 처음 보일 날. 해석할 수 없으면 null이라 부르는 쪽이 오늘을 씀
+export const parseInitialEpochDay = (
+  input: string | undefined,
+  calendars: readonly CalendarSystem[],
+): EpochDay | null => {
+  const { value } = parseOptionalDate(input, calendars);
+  return value === null ? null : epochDayOf(value);
 };
 
 export const parseOptionalMonth = (input: string | null | undefined): ParsedControlledValue<MonthString> => {

@@ -1,6 +1,7 @@
 import { type CalendarId, type CalendarSystem, type EpochDay, gregory } from '@lunisolar-picker/calendar';
 import {
   buildMonthGrid,
+  type CalendarView,
   type CommitMode,
   createNavigationState,
   findCalendar,
@@ -20,6 +21,7 @@ import type { SharedPickerProps } from '../settings/shared-picker-props';
 import { usePickerContext } from '../settings/use-picker-context';
 import type { PickerSettings } from '../settings/use-picker-settings';
 import { useStoreInstance } from '../store/use-store-instance';
+import { parseInitialEpochDay } from '../value/parse-controlled-value';
 import { isCalendarProvided, providedCalendarOf } from './provided-calendar';
 
 const DEFAULT_COMMIT_MODE: CommitMode = 'immediate';
@@ -56,6 +58,9 @@ export type CalendarFoundationProps = SharedPickerProps & {
   readonly defaultDisplayCalendar?: CalendarId | undefined;
   readonly displayCalendar?: CalendarId | undefined;
   readonly getCellLabel?: ((cell: MonthGridCell) => string | undefined) | undefined;
+  // Goal: 생년월일처럼 오늘에서 먼 날을 고를 때, 값이 없는 달력을 이 날에서 엶. 값이 있으면 값이 이김
+  readonly initialDate?: string | undefined;
+  readonly initialView?: CalendarView | undefined;
   readonly numberOfMonths?: number | undefined;
   readonly onDisplayCalendarChange?: ((calendarId: CalendarId) => void) | undefined;
 };
@@ -90,7 +95,9 @@ export const useCalendarFoundation = ({
     (previous: NavigationState | undefined) =>
       previous === undefined
         ? createNavigationState(context, {
-            focusedEpochDay: initialSelected?.epochDay ?? context.today,
+            focusedEpochDay:
+              initialSelected?.epochDay ?? parseInitialEpochDay(props.initialDate, calendars) ?? context.today,
+            view: initialSelected === null ? props.initialView : undefined,
             // Constraint: 표시 역법 prop이 없으면 값의 역법으로 엶. 입력 칸의 "값의 역법이 이긴다"와 같은 규칙 (preflight 3.11)
             displayCalendarId: providedCalendarOf(
               calendars,

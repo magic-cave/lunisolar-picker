@@ -27,6 +27,31 @@ const CLOSED_CASES: readonly HydrationCase[] = [
     'wheel-date-picker',
     <WheelDatePicker key="wheel-sheet" presentation="sheet" defaultValue="1990-06-23[u-ca=dangi]" />,
   ],
+  [
+    'Calendar on an initial view',
+    'calendar',
+    <Calendar.Root key="calendar-initial" initialDate="1990-01-01" initialView="years" />,
+  ],
+  [
+    'RangeCalendar on an initial view',
+    'calendar',
+    <RangeCalendar.Root key="range-calendar-initial" initialDate="1990-01-01" initialView="years" />,
+  ],
+  [
+    'DatePicker with an initial view',
+    'date-picker',
+    <DatePicker key="date-initial" presentation="popover" initialDate="1990-01-01" initialView="years" />,
+  ],
+  [
+    'DateRangePicker with an initial view',
+    'date-range-picker',
+    <DateRangePicker key="range-initial" presentation="popover" initialDate="1990-01-01" initialView="years" />,
+  ],
+  [
+    'WheelDatePicker on an initial date',
+    'wheel-date-picker',
+    <WheelDatePicker key="wheel-initial" initialDate="1990-01-01" />,
+  ],
   ['TimePicker', 'time-picker', <TimePicker key="time" presentation="popover" defaultValue="09:30" />],
   [
     'DateTimePicker',

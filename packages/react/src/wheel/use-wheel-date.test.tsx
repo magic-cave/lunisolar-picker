@@ -156,6 +156,36 @@ describe('useWheelDate', () => {
       expect(snapshot.value).toBeNull();
     });
 
+    it.each([
+      ['the initial date', { initialDate: '1990-01-01' }, { year: 1990, monthCode: 'M01', day: 1 }],
+      [
+        'the initial date in the lunar calendar',
+        { initialDate: '1990-01-01', defaultEntryCalendar: 'dangi' },
+        { year: 1989, monthCode: 'M12', day: 5 },
+      ],
+      [
+        'the initial date moved into the limits',
+        { initialDate: '1990-01-01', min: '2000-03-10' },
+        { year: 2000, monthCode: 'M03', day: 10 },
+      ],
+      [
+        'today for an unreadable initial date',
+        { initialDate: '1990-02-30' },
+        { year: 2026, monthCode: 'M10', day: 14 },
+      ],
+    ] as const)('starts empty wheels from %s without reporting a value', async (_, props, fields) => {
+      const onValueChange = vi.fn();
+      const screen = await render(
+        <WheelDateProbe calendars={[dangi]} today="2026-10-14" onValueChange={onValueChange} {...props} />,
+      );
+
+      const snapshot = await readProbe(screen);
+      await settleEffects();
+      expect(snapshot.fields).toEqual(fields);
+      expect(snapshot.value).toBeNull();
+      expect(onValueChange).not.toHaveBeenCalled();
+    });
+
     it('commits the shown date on the first selection when there was no value', async () => {
       const onValueChange = vi.fn();
       const screen = await render(<WheelDateProbe today="2026-10-14" onValueChange={onValueChange} />);

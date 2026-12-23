@@ -831,6 +831,69 @@ describe('DatePicker', () => {
     });
   });
 
+  describe('opening near a birthday', () => {
+    const openCalendar = async (props: DatePickerProps) => {
+      const screen = await renderPicker(<DatePicker presentation="popover" name={FIELD_NAME} {...props} />);
+      await screen.getByRole('button', { name: ko.labels.chooseDate }).click();
+      return screen;
+    };
+
+    it('opens on the years around the initial date with its year focused', async () => {
+      const screen = await openCalendar({ initialDate: '1990-01-01', initialView: 'years' });
+
+      await expect.element(screen.getByRole('button', { name: '1990', exact: true })).toHaveFocus();
+      await expect.element(screen.getByRole('button', { name: '1980', exact: true })).toBeVisible();
+      await expect.element(screen.getByRole('button', { name: '1991', exact: true })).toBeVisible();
+      expect(hiddenInputNamed(FIELD_NAME).value).toBe('');
+    });
+
+    it('takes a birthday in three presses: year, month, day', async () => {
+      const onValueChange = vi.fn();
+      const screen = await openCalendar({ initialDate: '1990-01-01', initialView: 'years', onValueChange });
+
+      await screen.getByRole('button', { name: '1985', exact: true }).click();
+      await screen.getByRole('button', { name: '5월', exact: true }).click();
+      await screen.getByRole('button', { name: dayLabel('1985-05-17') }).click();
+
+      await expect.element(screen.getByRole('dialog')).not.toBeInTheDocument();
+      expect(onValueChange.mock.calls).toEqual([['1985-05-17', VALID_DETAILS]]);
+    });
+
+    it('takes a birthday with the keyboard alone', async () => {
+      const screen = await openCalendar({ initialDate: '1990-01-01', initialView: 'years' });
+      await expect.element(screen.getByRole('button', { name: '1990', exact: true })).toHaveFocus();
+
+      await userEvent.keyboard('{ArrowRight}{Enter}');
+      await expect.element(screen.getByRole('button', { name: '1월', exact: true })).toHaveFocus();
+      await userEvent.keyboard('{ArrowRight}{Enter}');
+      await expect.element(screen.getByRole('button', { name: dayLabel('1991-02-01') })).toHaveFocus();
+      await userEvent.keyboard('{ArrowRight}{Enter}');
+
+      await expect.element(screen.getByRole('dialog')).not.toBeInTheDocument();
+      expect(hiddenInputNamed(FIELD_NAME).value).toBe('1991-02-02');
+    });
+
+    it.each([
+      ['the initial date', { initialDate: '1990-01-01' }, '1990-01-01'],
+      ['the nearest allowed day', { initialDate: '1990-01-01', min: '2000-03-10' }, '2000-03-10'],
+      ['today for an unreadable initial date', { initialDate: '1990-02-30' }, FIXED_TODAY],
+    ] as const)('opens the day view on %s', async (_, props, focusedDay) => {
+      const screen = await openCalendar(props);
+
+      await expect.element(screen.getByRole('button', { name: dayLabel(focusedDay) })).toHaveFocus();
+    });
+
+    it('opens the day view on the value once there is one', async () => {
+      const screen = await openCalendar({
+        defaultValue: '2026-10-20',
+        initialDate: '1990-01-01',
+        initialView: 'years',
+      });
+
+      await expect.element(screen.getByRole('button', { name: dayLabel('2026-10-20') })).toHaveFocus();
+    });
+  });
+
   describe('solar and lunar buttons', () => {
     const FIELD_TOGGLE = 'date-field-calendar-toggle';
     const GRID_TOGGLE = 'calendar-toggle';

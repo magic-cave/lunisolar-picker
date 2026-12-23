@@ -20,6 +20,8 @@ const RANGE_CALENDAR_PROP_NAMES = [
   'endName',
   'form',
   'getCellLabel',
+  'initialDate',
+  'initialView',
   'invalid',
   'isDateDisabled',
   'isOpenEndAllowed',

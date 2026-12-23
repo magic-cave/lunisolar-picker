@@ -17,6 +17,8 @@ const CALENDAR_PROP_NAMES = [
   'displayCalendar',
   'form',
   'getCellLabel',
+  'initialDate',
+  'initialView',
   'invalid',
   'isDateDisabled',
   'locale',

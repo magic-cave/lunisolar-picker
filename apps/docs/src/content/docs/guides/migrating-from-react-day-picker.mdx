@@ -25,7 +25,8 @@ Strings such as `'2026-10-14'` compare with `===` and sort as text. Convert at y
 | `mode="multiple"` | Not supported in v1 |
 | `selected` | `value` (`'2026-10-14'`, or `{ start, end }` for ranges) |
 | `onSelect(date)` | `onValueChange(value, { validity })` |
-| `defaultMonth` / `month`, `onMonthChange` | The calendar opens on the value's month, or today's. |
+| `defaultMonth` | `initialDate` (`'1990-01-01'`), used while the value is empty. With a value, the calendar opens on the value's month. Added in 0.5.0. |
+| `month`, `onMonthChange` | No equivalent prop. The calendar keeps track of the visible month itself. |
 | `disabled={{ before: date }}` | `min` |
 | `disabled={{ after: date }}` | `max` |
 | `disabled={{ dayOfWeek: [0, 6] }}` | `isDateDisabled={(date) => [0, 6].includes(weekdayOf(epochDayOf(date)))}` |

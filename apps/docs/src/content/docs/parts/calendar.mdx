@@ -36,6 +36,12 @@ The two wrapper elements are what the Mono theme lays out: the header takes the 
 
 `RangeCalendar.Root` takes range props (`minDays`, `maxDays`, `limitMode`, `isOpenEndAllowed`, `startName`, `endName`) and accepts the same children. Passing children replaces the default layout, so add `<Calendar.Layout />` yourself when you only want to put something around it.
 
+For a birthday, open an empty calendar on a page of years. Both roots take the same props, and a value overrides them. _Added in 0.5.0._
+
+```tsx
+<Calendar.Root aria-label="Birth date" initialDate="1990-01-01" initialView="years" />
+```
+
 | Part | Renders | Notes |
 |---|---|---|
 | `Root` | `div` | Owns state. Accepts every prop of `useCalendar` (`RangeCalendar.Root`: `useRangeCalendar`). With `name` it adds a hidden input. |

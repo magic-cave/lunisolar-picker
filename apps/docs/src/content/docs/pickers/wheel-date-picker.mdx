@@ -13,6 +13,14 @@ import { WheelDatePicker } from '@lunisolar-picker/react/pickers';
 <WheelDatePicker aria-label="Birth date" presentation="sheet" value={birthDate} onValueChange={(next) => setBirthDate(next)} />;
 ```
 
+For a birthday, start the empty drums near the year most users were born. The value stays `null` until the user turns a column or confirms the sheet:
+
+```tsx
+<WheelDatePicker aria-label="Birth date" presentation="sheet" initialDate="1990-01-01" />
+```
+
+Confirm in a sheet saves the date it shows, even if no column was turned.
+
 Flick a column on a phone and it keeps spinning, then settles on an item. On a desktop use the mouse wheel, drag, click an item, or focus a column and use the arrow keys, <kbd>PageUp</kbd> and <kbd>PageDown</kbd> (five items), <kbd>Home</kbd> and <kbd>End</kbd>. In the year column you can type a year.
 
 When lunar dates are on, solar and lunar buttons appear above the drums. In a sheet they change the draft only: the value and `onEntryCalendarChange` are reported on Confirm. If your app sets `entryCalendar`, the picker assumes the app has its own switch and hides the buttons; set `showsCalendarToggle` to show them anyway. _Added in 0.5.0._
@@ -25,6 +33,7 @@ With `presentation="sheet"` the trigger shows the value (or `placeholder`; witho
 |---|---|---|---|
 | `presentation` | `'inline' \| 'sheet'` | `'inline'` | Render in place, or in a bottom sheet with a trigger. |
 | `value`, `defaultValue`, `onValueChange`, `min`, `max` | | | As on [DatePicker](../../pickers/date-picker/#props). Disabling single days is not supported on wheels. |
+| `initialDate` | `string` | today | Date the drums show while the value is empty, also after clearing or a form reset. An unreadable date is ignored. Added in 0.5.0. |
 | `entryCalendar`, `defaultEntryCalendar`, `onEntryCalendarChange` | `'gregory' \| 'dangi'` | value's calendar | Which calendar the drums use when lunar dates are enabled. |
 | `showsCalendarToggle` | `boolean` | `true` unless `entryCalendar` is set | Show the solar and lunar buttons when more than one calendar is enabled. Added in 0.5.0. |
 | `hint` | `ReactNode` | | A line under the drums, for example `<CounterpartDate />`. In a sheet it sits above Confirm and follows the draft. See [Korean lunar calendar](../../guides/lunar-calendar/#show-the-same-day-in-the-other-calendar). Added in 0.5.0. |
@@ -32,4 +41,4 @@ With `presentation="sheet"` the trigger shows the value (or `placeholder`; witho
 | `isClearable`, `renderTrigger`, `placeholder`, `ref`, `onBlur`, `onInvalidValue` | | | As on DatePicker. |
 | `name`, `form`, `required`, `disabled`, `readOnly`, `invalid` | | | Same as native inputs. |
 
-An inline wheel always shows a date. While the value is empty it shows today.
+An inline wheel always shows a date. While the value is empty it shows `initialDate`, or today without one.

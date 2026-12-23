@@ -575,6 +575,58 @@ describe('WheelDatePicker', () => {
     });
   });
 
+  describe('initial date', () => {
+    const yearColumnIn = (screen: Awaited<ReturnType<typeof renderPicker>>) =>
+      screen.getByRole('spinbutton', { name: ko.labels.year });
+
+    it('opens an empty sheet on it and saves it only on confirm', async () => {
+      const onValueChange = vi.fn();
+      const screen = await renderPicker(
+        <WheelDatePicker presentation="sheet" initialDate="1990-01-01" onValueChange={onValueChange} />,
+      );
+
+      await openSheet({
+        initialFocus: yearColumnIn(screen),
+        trigger: screen.getByRole('button', { name: TRIGGER_NAME }),
+      });
+      await expect.element(yearColumnIn(screen)).toHaveAttribute('aria-valuetext', '1990');
+      await settleEffects();
+      expect(onValueChange).not.toHaveBeenCalled();
+      await pressWithKeyboard(screen.getByRole('button', { name: ko.labels.confirm }));
+
+      await expect.poll(() => onValueChange.mock.calls).toEqual([['1990-01-01', VALID_DETAILS]]);
+    });
+
+    it('returns an inline wheel to it after clearing', async () => {
+      const screen = await renderPicker(
+        <WheelDatePicker name={FIELD_NAME} defaultValue="2001-03-15" initialDate="1990-01-01" />,
+      );
+      await expect.element(yearColumnIn(screen)).toHaveAttribute('aria-valuetext', '2001');
+
+      await screen.getByRole('button', { name: ko.labels.clear }).click();
+
+      await expect.element(yearColumnIn(screen)).toHaveAttribute('aria-valuetext', '1990');
+      await settleEffects();
+      expect(hiddenInputNamed(FIELD_NAME).value).toBe('');
+    });
+
+    it('returns an inline wheel to it after a form reset', async () => {
+      const screen = await renderPicker(
+        <form aria-label={FORM_LABEL}>
+          <WheelDatePicker name={FIELD_NAME} initialDate="1990-01-01" />
+        </form>,
+      );
+      await focusDirectly(yearColumnIn(screen));
+      await userEvent.keyboard('{ArrowUp}');
+      await expect.poll(() => hiddenInputNamed(FIELD_NAME).value).toBe('1989-01-01');
+
+      formElementOf(screen.getByRole('form', { name: FORM_LABEL })).reset();
+
+      await expect.element(yearColumnIn(screen)).toHaveAttribute('aria-valuetext', '1990');
+      await expect.poll(() => hiddenInputNamed(FIELD_NAME).value).toBe('');
+    });
+  });
+
   describe('entry calendar changed by the app', () => {
     const openWheel = async (screen: Awaited<ReturnType<typeof renderPicker>>): Promise<void> =>
       openSheet({

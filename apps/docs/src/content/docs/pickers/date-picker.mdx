@@ -17,6 +17,16 @@ Type the date digit by digit (`10142026` in `en`), paste it (`2026-10-14`, `2026
 
 When [lunar dates](../../guides/lunar-calendar/) are on, solar and lunar buttons appear before the field. Press "Lunar" and type the birthday as it is written in the lunar calendar. The calendar then opens in the same mode. Switching inside the calendar moves an empty field along; once there is a value it only changes the view. _Added in 0.5.0._
 
+## Birthday fields
+
+An empty calendar opens on this month, far from most birthdays. Open it on a page of years instead, and a birthday takes three presses: year, month, day.
+
+```tsx
+<DatePicker aria-label="Birth date" initialDate="1990-01-01" initialView="years" />
+```
+
+Once there is a value, the calendar opens on the days of its month and both props are ignored. _Added in 0.5.0._
+
 ## Props
 
 | Prop | Type | Default | Description |
@@ -26,6 +36,8 @@ When [lunar dates](../../guides/lunar-calendar/) are on, solar and lunar buttons
 | `onValueChange` | `(value: DateString \| null, details: { validity }) => void` | | Called when the user changes the value. `null` means cleared. |
 | `onPick` | `(value: DateString) => void` | | Called after every accepted pick in the calendar, even of the same day. |
 | `min`, `max` | `string` | | Earliest and latest selectable dates. |
+| `initialDate` | `string` | today | Date an empty calendar opens on. Moved to `min` or `max` when outside them. An unreadable date is ignored. Added in 0.5.0. |
+| `initialView` | `'days' \| 'months' \| 'years'` | `'days'` | View an empty calendar opens in. Added in 0.5.0. |
 | `isDateDisabled` | `(date: DateString) => boolean` | | Disable any other day. |
 | `commitMode` | `'immediate' \| 'confirm'` | `'immediate'` | With `'confirm'` the popover shows Confirm and Cancel, and closing without confirming discards the choice. |
 | `numberOfMonths` | `number` | `1` | Months shown side by side. The bottom sheet always shows one. |

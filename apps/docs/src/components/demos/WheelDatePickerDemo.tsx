@@ -4,11 +4,12 @@ import { useState } from 'react';
 import { DemoProvider } from './DemoProvider';
 
 export function WheelDatePickerDemo() {
-  const [value, setValue] = useState<DateString | null>('1990-03-15' as DateString);
+  const [value, setValue] = useState<DateString | null>(null);
   return (
     <DemoProvider>
       <WheelDatePicker
         aria-label="Birth date"
+        initialDate="1990-01-01"
         presentation="inline"
         value={value}
         onValueChange={(next) => setValue(next)}

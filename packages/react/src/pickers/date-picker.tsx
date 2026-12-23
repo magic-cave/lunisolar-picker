@@ -81,6 +81,8 @@ export const DatePicker = (props: DatePickerProps): ReactElement => {
     getCellLabel,
     hint,
     id,
+    initialDate,
+    initialView,
     isClearable = true,
     name,
     numberOfMonths,
@@ -288,6 +290,8 @@ export const DatePicker = (props: DatePickerProps): ReactElement => {
           defaultDisplayCalendar={gridCalendarId}
           displayCalendar={displayCalendar}
           getCellLabel={getCellLabel}
+          initialDate={initialDate}
+          initialView={initialView}
           numberOfMonths={monthCountForSurface(resolvedPresentation, numberOfMonths)}
           onDisplayCalendarChange={isCalendarLinked ? changeGridCalendar : onDisplayCalendarChange}
           value={currentValue}

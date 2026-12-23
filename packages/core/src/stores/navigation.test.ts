@@ -28,6 +28,16 @@ describe('navigation', () => {
     });
   });
 
+  it('starts on the given view with the year page of the focused day', () => {
+    const state = createNavigationState(context, { focusedEpochDay: solar(1990, 1, 1), view: 'years' });
+
+    expect(state).toMatchObject({
+      visibleMonth: { year: 1990, monthCode: 'M01' },
+      view: 'years',
+      yearPageStart: 1980,
+    });
+  });
+
   describe('focus movement', () => {
     it('lands on the last day of a shorter month instead of spilling into the next month', () => {
       const state = createNavigationState(context, { focusedEpochDay: solar(2026, 1, 31) });

@@ -110,6 +110,8 @@ export const DateRangePicker = (props: DateRangePickerProps): ReactElement => {
     form,
     getCellLabel,
     id,
+    initialDate,
+    initialView,
     isClearable = true,
     numberOfMonths,
     onBlur,
@@ -285,6 +287,8 @@ export const DateRangePicker = (props: DateRangePickerProps): ReactElement => {
           defaultDisplayCalendar={defaultDisplayCalendar}
           displayCalendar={displayCalendar}
           getCellLabel={getCellLabel}
+          initialDate={initialDate}
+          initialView={initialView}
           numberOfMonths={monthCountForSurface(resolvedPresentation, numberOfMonths)}
           onDisplayCalendarChange={onDisplayCalendarChange}
           value={currentValue}

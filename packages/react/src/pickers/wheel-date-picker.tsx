@@ -218,7 +218,7 @@ export const WheelDatePicker = (props: WheelDatePickerProps): ReactElement => {
     onValueChange?.(next, details);
   };
 
-  // Goal: 확인은 시트에 보이는 날을 확정함. 굴리지 않았어도 보이는 날(값이 없으면 오늘, 제약 밖 값이면 잘린 날)이 지금 값과 다르면 알림 (계약 §3.3 #8, preflight 2.16)
+  // Goal: 확인은 시트에 보이는 날을 확정함. 굴리지 않았어도 보이는 날(값이 없으면 initialDate나 오늘, 제약 밖 값이면 잘린 날)이 지금 값과 다르면 알림 (계약 §3.3 #8, preflight 2.16)
   // Constraint: 시트에서 고른 역법은 확인해야 앱에 알림. 미리 알리면 취소한 뒤에도 앱의 entryCalendar가 바뀐 채 남음
   const confirmDraft = ({ chosenCalendarId, shownValue }: ConfirmedDraft): void => {
     if (chosenCalendarId === calendarIdOf(shownValue)) wheelProps.onEntryCalendarChange?.(chosenCalendarId);
@@ -252,7 +252,7 @@ export const WheelDatePicker = (props: WheelDatePickerProps): ReactElement => {
   });
 
   // Goal: M3 입력 부품과 같은 reset 규칙. 비제어만 마운트 때 기본값(그 역법이 빠졌으면 빈 값)으로 돌아가며 알리고, 제어 값은 부모가 정함 (계약 §3.3 #1)
-  // Constraint: 휠은 값이 비어도 보이던 날에 머물므로 다시 마운트해 빈 기본값이면 오늘을 보이게 함
+  // Constraint: 휠은 값이 비어도 보이던 날에 머물므로 다시 마운트해 빈 기본값이면 initialDate나 오늘을 보이게 함
   const resetToDefault = (): void => {
     if (value !== undefined) return;
     const restored = parseDateValue(mountedDefault, settings.calendars).value;
@@ -266,7 +266,7 @@ export const WheelDatePicker = (props: WheelDatePickerProps): ReactElement => {
   };
 
   // Constraint: 빈 값은 VALID로 알림. 포커스를 먼저 옮겨, 값이 비며 사라지는 지우기 버튼과 함께 포커스가 body로 떨어지지 않게 함
-  // Constraint: 휠은 값이 비어도 보이던 날에 머물므로 form reset처럼 다시 마운트해 오늘을 보이고, 새 휠의 첫 열로 포커스함
+  // Constraint: 휠은 값이 비어도 보이던 날에 머물므로 form reset처럼 다시 마운트해 initialDate나 오늘을 보이고, 새 휠의 첫 열로 포커스함
   const clearValue = (): void => {
     if (isSheet) focusInput();
     else remountField({ shouldFocusField: true });

@@ -151,6 +151,28 @@ describe('RangeCalendar', () => {
     });
   });
 
+  describe('initial view', () => {
+    it('opens on the years around the initial date while empty', async () => {
+      const screen = await renderRangeCalendar(<RangeCalendar.Root initialDate="1990-01-01" initialView="years" />);
+
+      await expect
+        .element(screen.getByRole('gridcell', { name: '1990', exact: true }))
+        .toHaveAttribute('aria-selected', 'true');
+    });
+
+    it('opens the days of the start once there is a range', async () => {
+      const screen = await renderRangeCalendar(
+        <RangeCalendar.Root
+          defaultValue={{ start: '2026-10-13', end: '2026-10-17' }}
+          initialDate="1990-01-01"
+          initialView="years"
+        />,
+      );
+
+      await expect.element(screen.getByRole('button', { name: dayLabel('2026-10-13') })).toBeVisible();
+    });
+  });
+
   describe('live region', () => {
     it('announces the start and then the summary in a polite live region', async () => {
       const screen = await renderRangeCalendar(<RangeCalendar.Root />);

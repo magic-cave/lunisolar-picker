@@ -34,7 +34,7 @@ import { createFocusLeaveListener } from '../utilities/focus-leave';
 import { formatOrNull } from '../value/format-or-null';
 import type { HiddenInputProps } from '../value/hidden-input';
 import { isVisiblyInvalid } from '../value/is-visibly-invalid';
-import { parseOptionalDate } from '../value/parse-controlled-value';
+import { parseInitialEpochDay, parseOptionalDate } from '../value/parse-controlled-value';
 import { useParsedValue } from '../value/use-parsed-value';
 import { useValueBridge } from '../value/use-value-bridge';
 
@@ -58,7 +58,7 @@ type WheelDatePosition =
   | { readonly calendarId: CalendarId; readonly epochDay: EpochDay; readonly hasSelection: true }
   | {
       readonly calendarId: CalendarId;
-      // Constraint: null이면 휠이 아직 어떤 날에도 선 적이 없어 렌더마다 지금의 오늘에 섬. 서버 렌더의 UTC 오늘을 상태에 굳히면 hydration 뒤 브라우저의 오늘로 바뀌지 않음
+      // Constraint: null이면 휠이 아직 어떤 날에도 선 적이 없어 initialDate에, 없으면 렌더마다 지금의 오늘에 섬. 서버 렌더의 UTC 오늘을 상태에 굳히면 hydration 뒤 브라우저의 오늘로 바뀌지 않음
       readonly epochDay: EpochDay | null;
       readonly hasSelection: false;
     };
@@ -70,6 +70,8 @@ export interface UseWheelDateProps extends SharedPickerProps, Omit<DateConstrain
   readonly entryCalendar?: CalendarId | undefined;
   readonly defaultEntryCalendar?: CalendarId | undefined;
   readonly onEntryCalendarChange?: ((calendarId: CalendarId) => void) | undefined;
+  // Goal: 값이 없는 휠이 오늘 대신 설 날. 값이 되지는 않음
+  readonly initialDate?: string | undefined;
 }
 
 export interface WheelDateApi {
@@ -139,7 +141,8 @@ export const useWheelDate = (props: UseWheelDateProps): WheelDateApi => {
   const bounds = useMemo(() => boundsFor(calendar, context.constraints), [calendar, context.constraints]);
   // Constraint: 제약이 입력 역법 범위와 겹치지 않으면 고를 날이 없음. 자른 날이 역법 범위 밖이라 fieldsOf가 던지므로 역법 첫날을 보여줌 (preflight 3.8)
   const hasSelectableDay = bounds.min <= bounds.max;
-  const restingEpochDay = position.epochDay ?? settings.todayEpochDay;
+  const restingEpochDay =
+    position.epochDay ?? parseInitialEpochDay(props.initialDate, settings.calendars) ?? settings.todayEpochDay;
   const shownEpochDay = hasSelectableDay ? clampEpochDay(restingEpochDay, bounds) : calendar.supportedRange.min;
   const fields = useMemo(() => fieldsOf(calendar, shownEpochDay), [calendar, shownEpochDay]);
   const { year, monthCode } = fields;
@@ -206,7 +209,7 @@ export const useWheelDate = (props: UseWheelDateProps): WheelDateApi => {
     moveTo(next);
   };
 
-  // Goal: 비제어일 때만 form reset으로 처음 기본값(없으면 오늘을 따르는 빈 휠)으로 돌아감. 제어 값은 부모가 정함
+  // Goal: 비제어일 때만 form reset으로 처음 기본값(없으면 initialDate나 오늘에 서는 빈 휠)으로 돌아감. 제어 값은 부모가 정함
   const resetToDefault = (): void => {
     if (!controlled.isControlled) setPosition(initialPosition);
   };

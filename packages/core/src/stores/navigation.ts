@@ -92,7 +92,11 @@ type WeekEdgeOptions = {
 
 export const createNavigationState = (
   context: PickerContext,
-  initial: { readonly focusedEpochDay?: EpochDay; readonly displayCalendarId?: CalendarId } = {},
+  initial: {
+    readonly displayCalendarId?: CalendarId;
+    readonly focusedEpochDay?: EpochDay;
+    readonly view?: CalendarView | undefined;
+  } = {},
 ): NavigationState => {
   const displayCalendarId = initial.displayCalendarId ?? 'gregory';
   const calendar = findCalendar(context.calendars, displayCalendarId);
@@ -104,7 +108,7 @@ export const createNavigationState = (
   return {
     displayCalendarId,
     focusedEpochDay,
-    view: 'days',
+    view: initial.view ?? 'days',
     visibleMonth,
     yearPageStart: yearPageStartOf(visibleMonth.year, YEAR_PAGE_SIZE),
   };

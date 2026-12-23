@@ -51,7 +51,7 @@ Columns announce text values such as "Leap 4" through `aria-valuetext`.
 
 ## Popovers and sheets
 
-Opening moves focus to the selected day, or today. Focus stays inside until the popover closes, then returns to the trigger. Sheets are modal: they make the rest of the page `inert` and lock scrolling.
+Opening moves focus to the selected day, or to `initialDate` or today when the value is empty. With `initialView`, an empty calendar focuses that date's month or year instead. Focus stays inside until the popover closes, then returns to the trigger. Sheets are modal: they make the rest of the page `inert` and lock scrolling.
 
 Pickers whose trigger shows the value (MonthPicker, a sheet WheelDatePicker) name the trigger with the visible value followed by the action, so voice control users can say what they see.
 
