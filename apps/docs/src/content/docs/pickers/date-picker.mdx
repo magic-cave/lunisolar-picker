@@ -33,10 +33,11 @@ When [lunar dates](../../guides/lunar-calendar/) are on, solar and lunar buttons
 | `open`, `defaultOpen`, `onOpenChange` | `boolean` | | Control the popover or sheet. |
 | `isClearable` | `boolean` | `true` | Show the clear button while there is a value. |
 | `separator` | `string` | locale | Character between segments, for example `'-'`. |
-| `renderTrigger` | `(props: TriggerRenderProps) => ReactElement` | | Replace the field with your own trigger, for example a filter chip. Spread `triggerProps` (including its `ref`) on your button. |
+| `renderTrigger` | `(props: TriggerRenderProps) => ReactElement` | | Replace the field with your own trigger, for example a filter chip. Spread `triggerProps` (including its `ref`) on your button. `displayValue` names the calendar of a lunar value since 0.5.0. |
 | `placeholder` | `string` | | Text that `renderTrigger` receives for an empty value. |
 | `renderCell` | `(info: CellRenderInfo) => ReactNode` | | Draw the inside of each day cell. See [Calendar parts](../../parts/calendar/#rendering-a-day). |
 | `footer` | `ReactNode` | | Extra content under the calendar. |
+| `hint` | `ReactNode` | | A line under the field, for example `<CounterpartDate />`. Read and change the date inside it with `usePickerDate()`. See [Korean lunar calendar](../../guides/lunar-calendar/#show-the-same-day-in-the-other-calendar). Added in 0.5.0. |
 | `displayCalendar`, `defaultDisplayCalendar`, `onDisplayCalendarChange` | `'gregory' \| 'dangi'` | value's calendar | Which calendar the grid shows when lunar dates are enabled. The buttons before the field also call `onDisplayCalendarChange`. |
 | `showsCalendarToggle` | `boolean` | `true` | Show the solar and lunar buttons before the field when more than one calendar is enabled. With `false` the field and the calendar also switch independently. Never shown with `renderTrigger`. Added in 0.5.0. |
 | `getCellLabel` | `(cell) => string \| undefined` | | Extra words read by screen readers for a day. |

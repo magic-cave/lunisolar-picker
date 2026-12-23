@@ -14,7 +14,7 @@ import { dayLabel, FIXED_TODAY, KoreanProvider } from '../testing/korean-fixture
 import { hiddenInputNamed, inputsNamed, renderChipTrigger, stubCoarseNarrowScreen } from '../testing/picker-fixture';
 import { dispatchPointer } from '../testing/pointer';
 import { settleEffects } from '../testing/settle-effects';
-import { DatePicker, type DatePickerProps } from './index';
+import { CounterpartDate, DatePicker, type DatePickerProps, usePickerDate } from './index';
 
 const CHIP_PLACEHOLDER = '설치일';
 const FIELD_NAME = 'installedOn';
@@ -22,6 +22,15 @@ const FORM_LABEL = '설치 정보';
 const OUTSIDE_BUTTON_LABEL = '바깥';
 const POPOVER_OFFSET_PIXELS = 8;
 const VALID_DETAILS = { validity: { isValid: true, reasons: [] } };
+
+const DateSetter = ({ date }: { readonly date: string | null }): ReactElement => {
+  const { setValue, validity, value } = usePickerDate();
+  return (
+    <button type="button" data-testid="setter" onClick={() => setValue(date)}>
+      {`${value} ${validity.reasons.join()}`}
+    </button>
+  );
+};
 
 const renderPicker = (element: ReactElement) => render(<KoreanProvider>{element}</KoreanProvider>);
 
@@ -317,6 +326,16 @@ describe('DatePicker', () => {
       );
 
       await expect.element(screen.getByRole('button', { name: '설치일 2026-10-20' })).toBeVisible();
+    });
+
+    it('names the calendar of a lunar value for the app trigger', async () => {
+      const screen = await render(
+        <KoreanProvider hasLunar>
+          <DatePicker defaultValue="1990-05-05[u-ca=dangi]" renderTrigger={renderChipTrigger} />
+        </KoreanProvider>,
+      );
+
+      await expect.element(screen.getByTestId('chip')).toHaveTextContent('음력 1990. 04. 11');
     });
 
     it('anchors the popover to the app trigger and tells it the open state', async () => {
@@ -1026,6 +1045,135 @@ describe('DatePicker', () => {
 
     it('has no axe violations', async () => {
       await renderLunarPicker({ 'aria-label': '생년월일' });
+
+      await expectNoAxeViolations(document.body);
+    });
+  });
+
+  describe('hint', () => {
+    const HINT_SELECTOR = '[data-lsp-part="picker-hint"]';
+    const hintText = (): string | null | undefined => document.querySelector(HINT_SELECTOR)?.textContent;
+    const renderHinted = (props: DatePickerProps = {}) =>
+      render(
+        <KoreanProvider hasLunar>
+          <DatePicker presentation="popover" aria-label={CHIP_PLACEHOLDER} hint={<CounterpartDate />} {...props} />
+        </KoreanProvider>,
+      );
+
+    it('shows the day in the other calendar only once the typed date is complete', async () => {
+      const screen = await renderHinted();
+      expect(hintText()).toBe('');
+
+      await focusDirectly(screen.getByRole('spinbutton', { name: ko.labels.year }));
+      await userEvent.keyboard('199005');
+      await settleEffects();
+      expect(hintText()).toBe('');
+      await userEvent.keyboard('05');
+      await expect.poll(hintText).toBe('음력 1990년 4월 11일 토요일');
+
+      await userEvent.keyboard('{Backspace}');
+      await expect.poll(hintText).toBe('');
+    });
+
+    it('shows the solar day after switching the field to lunar', async () => {
+      await renderHinted({ defaultValue: '1990-05-05' });
+
+      await userEvent.click(calendarButtonIn('date-field-calendar-toggle', 'dangi'));
+
+      await expect.poll(hintText).toBe('양력 1990년 5월 5일 토요일');
+    });
+
+    it('describes the field together with the description the app gives', async () => {
+      const screen = await renderHinted({ 'aria-describedby': 'app-help' });
+      const hintId = document.querySelector(HINT_SELECTOR)?.id;
+
+      expect(hintId).toBeTruthy();
+      await expect
+        .element(screen.getByRole('group', { name: CHIP_PLACEHOLDER }))
+        .toHaveAttribute('aria-describedby', `app-help ${hintId}`);
+    });
+
+    it('describes the app trigger and follows its value', async () => {
+      const screen = await renderHinted({ defaultValue: '1990-05-05[u-ca=dangi]', renderTrigger: renderChipTrigger });
+
+      expect(hintText()).toBe('양력 1990년 5월 5일 토요일');
+      await expect
+        .element(screen.getByTestId('chip'))
+        .toHaveAttribute('aria-describedby', document.querySelector(HINT_SELECTOR)?.id ?? 'missing');
+    });
+
+    it('tells the hint why a typed date is not a value and lets it put one in, reporting once', async () => {
+      const onValueChange = vi.fn();
+      const screen = await renderHinted({ hint: <DateSetter date="2026-02-28" />, name: FIELD_NAME, onValueChange });
+      await focusDirectly(screen.getByRole('spinbutton', { name: ko.labels.year }));
+      await userEvent.keyboard('20260230');
+      await expect.element(screen.getByTestId('setter')).toHaveTextContent('null invalid-date');
+      // Constraint: 일 칸의 첫 숫자(3)만으로도 값이 되어 치는 동안 알림이 오므로, 안내가 넣은 뒤의 알림만 셈
+      onValueChange.mockClear();
+
+      await userEvent.click(screen.getByTestId('setter').element());
+
+      await expect.element(screen.getByTestId('setter')).toHaveTextContent('2026-02-28');
+      await settleEffects();
+      expect(hiddenInputNamed(FIELD_NAME).value).toBe('2026-02-28');
+      expect(onValueChange.mock.calls).toEqual([['2026-02-28', VALID_DETAILS]]);
+    });
+
+    it('clears half-typed digits when the hint clears the date', async () => {
+      const onValueChange = vi.fn();
+      const screen = await renderHinted({ hint: <DateSetter date={null} />, onValueChange });
+      await focusDirectly(screen.getByRole('spinbutton', { name: ko.labels.year }));
+      await userEvent.keyboard('199005');
+      await expect.element(screen.getByTestId('setter')).toHaveTextContent('null incomplete');
+
+      await userEvent.click(screen.getByTestId('setter').element());
+
+      await expect.element(screen.getByTestId('setter')).not.toHaveTextContent('incomplete');
+      expect(onValueChange).not.toHaveBeenCalled();
+    });
+
+    it('reports a date it cannot read to onInvalidValue and keeps the value', async () => {
+      const onInvalidValue = vi.fn();
+      const onValueChange = vi.fn();
+      const screen = await renderHinted({
+        defaultValue: '2026-02-28',
+        hint: <DateSetter date="2026-02-30" />,
+        onInvalidValue,
+        onValueChange,
+      });
+
+      await userEvent.click(screen.getByTestId('setter').element());
+      await settleEffects();
+
+      expect(onInvalidValue.mock.calls).toEqual([['2026-02-30', 'invalid-date']]);
+      expect(onValueChange).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ['disabled', { disabled: true }],
+      ['read-only', { readOnly: true }],
+    ])('ignores a date from the hint while %s', async (_, props) => {
+      const onValueChange = vi.fn();
+      const screen = await renderHinted({ hint: <DateSetter date="2026-02-28" />, onValueChange, ...props });
+
+      await userEvent.click(screen.getByTestId('setter').element());
+      await settleEffects();
+
+      expect(onValueChange).not.toHaveBeenCalled();
+    });
+
+    it('adds nothing to the picker without a hint', async () => {
+      const screen = await renderHinted({ hint: undefined });
+
+      expect(document.querySelector(HINT_SELECTOR)).toBeNull();
+      expect(document.querySelector('[data-hint]')).toBeNull();
+      await expect
+        .element(screen.getByRole('group', { name: CHIP_PLACEHOLDER }))
+        .not.toHaveAttribute('aria-describedby');
+    });
+
+    it('has no axe violations', async () => {
+      await renderHinted({ defaultValue: '1990-05-05[u-ca=dangi]' });
 
       await expectNoAxeViolations(document.body);
     });

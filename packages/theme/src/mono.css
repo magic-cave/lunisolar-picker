@@ -1292,6 +1292,34 @@
     max-inline-size: 100%;
   }
 
+  /* 입력 칸·휠·시트 안의 안내 줄. data-hint는 안내가 이 picker 안에 있을 때만 붙음 */
+  [data-lsp-part="picker-hint"] {
+    color: var(--lsp-muted);
+    font-size: 13px;
+    line-height: 1.5;
+  }
+
+  :is([data-lsp-part="date-picker"], [data-lsp-part="wheel-date-picker"])[data-hint] {
+    flex-wrap: wrap;
+  }
+
+  /* 폭 0에서 부모 폭까지 늘려, 긴 안내가 picker를 넓히지 않고 옆 버튼들 아래 한 줄을 다 씀 */
+  [data-hint] > [data-lsp-part="picker-hint"] {
+    order: 1;
+    inline-size: 0;
+    min-inline-size: 100%;
+  }
+
+  [data-lsp-part="sheet"] > [data-lsp-part="picker-hint"] {
+    margin-block-start: 8px;
+    text-align: center;
+  }
+
+  /* 비어 있어도 한 줄을 차지해, 날짜가 나타날 때 아래의 확인 버튼이 밀리지 않음 */
+  [data-lsp-part="counterpart-date"] {
+    min-block-size: 1.5em;
+  }
+
   /* 값을 보이는 트리거가 아직 placeholder를 보일 때는 입력 칸의 빈 칸과 같은 흐린 글자로 둠 */
   [data-lsp-part="month-picker"][data-placeholder] > [data-lsp-part="popover-trigger"],
   :is([data-lsp-part="wheel-date-picker"], [data-lsp-part="wheel-time-picker"])[data-placeholder]

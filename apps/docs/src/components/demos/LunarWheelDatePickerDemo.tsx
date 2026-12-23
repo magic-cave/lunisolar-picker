@@ -1,7 +1,7 @@
 import type { DateString } from '@lunisolar-picker/calendar';
 import { dangi } from '@lunisolar-picker/calendar/dangi';
 import { ko } from '@lunisolar-picker/core/locales/ko';
-import { WheelDatePicker } from '@lunisolar-picker/react/pickers';
+import { CounterpartDate, WheelDatePicker } from '@lunisolar-picker/react/pickers';
 import { useState } from 'react';
 import { DemoProvider } from './DemoProvider';
 
@@ -14,6 +14,7 @@ export function LunarWheelDatePickerDemo() {
     <DemoProvider locale={ko} calendars={LUNAR_CALENDARS}>
       <WheelDatePicker
         aria-label="음력 날짜"
+        hint={<CounterpartDate />}
         presentation="inline"
         value={value}
         onValueChange={(next) => setValue(next)}

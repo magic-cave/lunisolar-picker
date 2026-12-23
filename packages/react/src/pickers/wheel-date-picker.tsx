@@ -16,8 +16,9 @@ import {
   type LocaleLabels,
   resolveConstraints,
   VALID,
+  type Validity,
 } from '@lunisolar-picker/core';
-import { type ReactElement, type Ref, useEffect, useImperativeHandle, useRef, useState } from 'react';
+import { type ReactElement, type ReactNode, type Ref, useEffect, useImperativeHandle, useRef, useState } from 'react';
 import { PART_ATTRIBUTE, partAttributes } from '../contract/data-attributes';
 import {
   HiddenInput,
@@ -35,6 +36,7 @@ import { CalendarIcon, ValueTrigger } from './default-trigger';
 import { formatDisplayDate } from './format-display-value';
 import { PickerClearButton } from './picker-clear-button';
 import { PickerFooter } from './picker-footer';
+import { PickerHint, useHintLink } from './picker-hint';
 import { PickerSurface } from './picker-surface';
 import type { PickerTriggerProps, TriggerRenderProps } from './trigger-render-props';
 import { useAppTriggerProps } from './use-app-trigger-props';
@@ -63,7 +65,15 @@ type DraftStartInput = {
   readonly value: DateString | null;
 };
 
+type HintSlot = {
+  readonly content: ReactNode;
+  readonly describedBy: string | undefined;
+  readonly id: string;
+  readonly onInvalidValue: UseWheelDateProps['onInvalidValue'];
+};
+
 type InlineWheelProps = {
+  readonly hint: HintSlot;
   readonly isToggleShown: boolean;
   readonly labelProps: WheelLabelProps;
   readonly ref: Ref<{ focus(): void }>;
@@ -71,6 +81,7 @@ type InlineWheelProps = {
 };
 
 type SheetWheelDraftProps = {
+  readonly hint: HintSlot;
   readonly initialValue: DateString | null;
   readonly isToggleShown: boolean;
   readonly label: string;
@@ -78,6 +89,13 @@ type SheetWheelDraftProps = {
   readonly onCancel: () => void;
   readonly onConfirm: (confirmed: ConfirmedDraft) => void;
   readonly wheelProps: UseWheelDateProps;
+};
+
+type WheelHintProps = {
+  readonly hint: HintSlot;
+  readonly validity: Validity;
+  readonly value: DateString | null;
+  readonly wheel: WheelDateApi;
 };
 
 type WheelColumnsProps = {
@@ -95,6 +113,8 @@ export interface WheelDatePickerProps extends UseWheelDateProps, PickerOpenProps
   readonly 'aria-label'?: string | undefined;
   readonly 'aria-labelledby'?: string | undefined;
   readonly className?: string | undefined;
+  // Goal: 휠 아래 한 줄. 시트에서는 확인 버튼 위에 확인 전 초안으로 그림. 안에서 usePickerDate로 지금 보이는 날을 읽고 바꿈
+  readonly hint?: ReactNode;
   readonly id?: string | undefined;
   // Goal: 값이 있고 비활성·읽기 전용이 아니면 휠(시트면 트리거) 옆에 지우기 버튼을 보임. false면 그리지 않음 (스펙 2 clearable)
   readonly isClearable?: boolean | undefined;
@@ -127,6 +147,7 @@ export const WheelDatePicker = (props: WheelDatePickerProps): ReactElement => {
     defaultOpen,
     defaultValue,
     form,
+    hint,
     id,
     isClearable = true,
     name,
@@ -166,6 +187,8 @@ export const WheelDatePicker = (props: WheelDatePickerProps): ReactElement => {
   const { fieldKey, fieldRef, remountField } = useFieldRemount({ fieldSelector: WHEEL_SELECTOR, rootRef });
   const triggerRef = useRef<HTMLButtonElement | null>(null);
   const isSheet = presentation === 'sheet';
+  const { describedBy, hintId } = useHintLink(hint, isSheet ? undefined : ariaDescribedBy);
+  const hintSlot = { content: hint, describedBy, id: hintId, onInvalidValue };
   const { labels } = settings.locale;
   const parsed = parseDateValue(currentValue, settings.calendars);
   const parsedValue = parsed.value;
@@ -279,6 +302,7 @@ export const WheelDatePicker = (props: WheelDatePickerProps): ReactElement => {
         open: isSheet && isOpen,
         invalid: isVisiblyInvalid,
         placeholder: isSheet && parsedValue === null,
+        hint: !isSheet && Boolean(hint),
       })}
     >
       {isSheet ? (
@@ -294,6 +318,7 @@ export const WheelDatePicker = (props: WheelDatePickerProps): ReactElement => {
         >
           <SheetWheelDraft
             key={fieldKey}
+            hint={hintSlot}
             initialValue={parsedValue}
             label={labels.chooseDate}
             labels={labels}
@@ -307,8 +332,13 @@ export const WheelDatePicker = (props: WheelDatePickerProps): ReactElement => {
         <InlineWheel
           key={fieldKey}
           ref={fieldRef}
+          hint={hintSlot}
           isToggleShown={showsCalendarToggle}
-          labelProps={{ ...labelProps, 'aria-label': ariaLabel ?? labels.chooseDate }}
+          labelProps={{
+            ...labelProps,
+            'aria-describedby': describedBy,
+            'aria-label': ariaLabel ?? labels.chooseDate,
+          }}
           wheelProps={{ ...wheelProps, onBlur, onInvalidValue, value: currentValue, onValueChange: changeValue }}
         />
       )}
@@ -347,14 +377,22 @@ const useClosedSheetCalendarRequest = ({
   });
 };
 
-const InlineWheel = ({ isToggleShown, labelProps, ref, wheelProps }: InlineWheelProps): ReactElement => {
+const InlineWheel = ({ hint, isToggleShown, labelProps, ref, wheelProps }: InlineWheelProps): ReactElement => {
   const wheel = useWheelDate(wheelProps);
   useImperativeHandle(ref, () => ({ focus: wheel.focus }), [wheel.focus]);
-  return <WheelPanel wheel={wheel} labelProps={labelProps} isToggleShown={isToggleShown} />;
+  // Constraint: 고른 값이 제약 밖이면 휠은 잘린 날을 보이므로 hint도 보이는 날을 따름
+  const shownValue = wheel.value === null ? null : shownValueOf(wheel, wheel.context.calendars);
+  return (
+    <>
+      <WheelPanel wheel={wheel} labelProps={labelProps} isToggleShown={isToggleShown} />
+      <WheelHint hint={hint} validity={wheel.validity} value={shownValue} wheel={wheel} />
+    </>
+  );
 };
 
 // Goal: 시트 안 휠은 굴리는 동안 값을 바꾸지 않고 확인을 눌러야 반영함. 시트가 닫히면 언마운트되어 임시 값도 버려짐
 const SheetWheelDraft = ({
+  hint,
   initialValue,
   isToggleShown,
   label,
@@ -372,9 +410,10 @@ const SheetWheelDraft = ({
     defaultValue: draftStartOf({ calendars: settings.calendars, constraints: wheelProps, value: initialValue }),
   });
   const shownValue = shownValueOf(wheel, settings.calendars);
-  const isConfirmable =
-    shownValue !== null &&
-    dateValidityOf({ calendars: settings.calendars, constraints: wheelProps, value: shownValue }).isValid;
+  const shownValidity =
+    shownValue === null
+      ? invalidBecause(['outside-calendar-range'])
+      : dateValidityOf({ calendars: settings.calendars, constraints: wheelProps, value: shownValue });
   return (
     <>
       {/* Goal: 버튼이 앞에 생겨도 시트는 전처럼 연도 열에서 시작함. 인라인 휠은 앱의 팝오버에 놓일 수 있어 첫 포커스를 가져가지 않음 */}
@@ -382,11 +421,17 @@ const SheetWheelDraft = ({
         wheel={wheel}
         hasAutofocus
         isToggleShown={isToggleShown}
-        labelProps={{ id: undefined, 'aria-describedby': undefined, 'aria-label': label, 'aria-labelledby': undefined }}
+        labelProps={{
+          id: undefined,
+          'aria-describedby': hint.describedBy,
+          'aria-label': label,
+          'aria-labelledby': undefined,
+        }}
       />
+      <WheelHint hint={hint} validity={shownValidity} value={shownValue} wheel={wheel} />
       <PickerFooter
         labels={labels}
-        isConfirmDisabled={!isConfirmable}
+        isConfirmDisabled={!shownValidity.isValid}
         onCancel={onCancel}
         onConfirm={() => {
           // Constraint: 보이는 날을 적을 수 없으면 확인이 비활성이라 닿지 않음. 타입을 좁히려는 방어 검사
@@ -396,6 +441,23 @@ const SheetWheelDraft = ({
     </>
   );
 };
+
+const WheelHint = ({ hint, validity, value, wheel }: WheelHintProps): ReactElement | null =>
+  hint.content ? (
+    <PickerHint
+      id={hint.id}
+      source={{
+        changeValue: wheel.setValue,
+        isLocked: wheel.isDisabled || wheel.isReadOnly,
+        onInvalidValue: hint.onInvalidValue,
+        settings: wheel.context,
+        validity,
+        value,
+      }}
+    >
+      {hint.content}
+    </PickerHint>
+  ) : null;
 
 // Goal: 버튼이 있을 때만 휠을 묶어, 역법이 하나이거나 앱이 버튼을 그리는 화면의 DOM은 그대로 둠
 const WheelPanel = ({ hasAutofocus, isToggleShown, labelProps, wheel }: WheelPanelProps): ReactElement => {

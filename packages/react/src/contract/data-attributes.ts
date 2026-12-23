@@ -17,6 +17,7 @@ export const DATA_ATTRIBUTES = [
   'data-view',
   'data-weekday',
   'data-slide',
+  'data-hint',
 ] as const;
 
 export const PART_ATTRIBUTE = 'data-lsp-part';
@@ -76,6 +77,8 @@ export const PART_NAMES = [
   'wheel-date-panel',
   'wheel-time-picker',
   'picker-clear',
+  'picker-hint',
+  'counterpart-date',
 ] as const;
 
 export type DataAttribute = (typeof DATA_ATTRIBUTES)[number];

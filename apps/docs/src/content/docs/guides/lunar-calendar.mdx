@@ -47,6 +47,48 @@ const parsed = parseDate('1990-06-23[u-ca=dangi]', { calendars: [dangi] });
 
 `monthCode` follows Temporal: `M05` is the fifth month and `M05L` is the leap fifth month. The year is the Gregorian year in which that lunar year began. You can read the same string with `Temporal.PlainDate.from` where Temporal is available.
 
+## Show the same day in the other calendar
+
+A trigger or `renderTrigger` that shows a lunar value names its calendar, for example `음력 1990. 04. 11` or `Lunar 04/11/1990`, so it is not read as a solar date. _Added in 0.5.0._
+
+To let people check the date against the one they know, put `CounterpartDate` in the `hint` slot of `DatePicker` or `WheelDatePicker`. A lunar date shows its solar day, and a solar date shows its lunar day, as in the demos on this page:
+
+```tsx
+import { CounterpartDate, DatePicker, WheelDatePicker } from '@lunisolar-picker/react/pickers';
+
+<DatePicker aria-label="생년월일" hint={<CounterpartDate />} />          // 양력 1990년 5월 5일 토요일
+<WheelDatePicker presentation="sheet" hint={<CounterpartDate />} />     // follows the draft, above Confirm
+```
+
+The line stays empty while the date is empty or half typed, when only one calendar is enabled, and when the other calendar cannot write the day (see [Supported range](#supported-range)). A screen reader hears it when a wheel stops, not on every row that passes.
+
+Outside a picker, give it a value: `<CounterpartDate value={savedBirthDate} />`. It then uses the locale and calendars of `LunisolarProvider`.
+
+### Your own hint
+
+`hint` takes any content. Inside it, `usePickerDate()` reads and changes the date on screen:
+
+```tsx
+import { isSameDay } from '@lunisolar-picker/calendar';
+import { DatePicker, usePickerDate } from '@lunisolar-picker/react/pickers';
+
+function UseRegisteredDate({ registered }) {
+  const { setValue, value } = usePickerDate();
+  if (value !== null && isSameDay(value, registered)) return null;
+  return <button type="button" onClick={() => setValue(registered)}>Use the registered date</button>;
+}
+
+<DatePicker hint={<UseRegisteredDate registered="1990-05-05" />} />;
+```
+
+| `usePickerDate()` | |
+|---|---|
+| `value` | The date on screen, or `null` while it is empty or half typed. In a wheel sheet this is the draft that Confirm would keep. |
+| `validity` | `{ isValid, reasons }` for what is on screen, for example `'incomplete'`, `'invalid-date'` or `'after-max'`. |
+| `setValue(value)` | Puts a date in, in the calendar the string names, or clears it with `null`. A wheel sheet changes only its draft, and always has a day to confirm, so `null` does nothing there. Ignored while the picker is disabled or read-only. A string that cannot be read goes to `onInvalidValue`. |
+
+`usePickerDate` works only inside `hint`. The hint is added to the `aria-describedby` of the field or wheel. _`hint`, `usePickerDate` and `CounterpartDate` were added in 0.5.0._
+
 ## Leap months and 30th days
 
 - A lunar year has 12 or 13 months. Leap months appear in the month lists only in the years that have them.

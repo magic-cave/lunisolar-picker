@@ -1,14 +1,6 @@
 import type { CalendarId, DateString } from '@lunisolar-picker/calendar';
-import { type LocaleLabels, VALID, validateDate } from '@lunisolar-picker/core';
-import {
-  type HTMLAttributes,
-  type ReactElement,
-  type ReactNode,
-  type Ref,
-  useImperativeHandle,
-  useRef,
-  useState,
-} from 'react';
+import { type LocaleLabels, VALID, type Validity, validateDate } from '@lunisolar-picker/core';
+import { type ReactElement, type ReactNode, type Ref, useImperativeHandle, useRef, useState } from 'react';
 import { PART_ATTRIBUTE, partAttributes } from '../contract/data-attributes';
 import {
   Calendar,
@@ -28,6 +20,7 @@ import { CalendarIcon, DefaultTrigger } from './default-trigger';
 import { formatDisplayDate } from './format-display-value';
 import { PickerClearButton } from './picker-clear-button';
 import { PickerCloseFooter, PickerFooter } from './picker-footer';
+import { FieldHint, PickerHint, useHintLink } from './picker-hint';
 import { monthCountForSurface, PickerSurface } from './picker-surface';
 import type { PickerTriggerProps, TriggerRenderProps } from './trigger-render-props';
 import { useAppTriggerProps } from './use-app-trigger-props';
@@ -43,6 +36,8 @@ export interface DatePickerProps extends UseCalendarProps, PickerOpenProps {
   readonly 'aria-labelledby'?: string | undefined;
   readonly className?: string | undefined;
   readonly footer?: ReactNode;
+  // Goal: 입력 칸(앱 트리거를 쓰면 트리거) 아래 한 줄. 안에서 usePickerDate로 지금 보이는 날을 읽고 바꿈
+  readonly hint?: ReactNode;
   readonly id?: string | undefined;
   // Goal: 값이 있고 비활성·읽기 전용이 아니면 입력 칸(앱 트리거를 쓰면 트리거) 옆에 지우기 버튼을 보임. false면 그리지 않음 (스펙 2 clearable)
   readonly isClearable?: boolean | undefined;
@@ -84,6 +79,7 @@ export const DatePicker = (props: DatePickerProps): ReactElement => {
     footer,
     form,
     getCellLabel,
+    hint,
     id,
     isClearable = true,
     name,
@@ -127,6 +123,7 @@ export const DatePicker = (props: DatePickerProps): ReactElement => {
   const rootRef = useRef<HTMLDivElement | null>(null);
   const { fieldKey, fieldRef, remountField } = useFieldRemount({ fieldSelector: FIELD_SELECTOR, rootRef });
   const triggerRef = useRef<HTMLButtonElement | null>(null);
+  const { describedBy, hintId } = useHintLink(hint, ariaDescribedBy);
   const isConfirmMode = commitMode === 'confirm';
   const isTriggerMode = renderTrigger !== undefined;
   const { labels } = settings.locale;
@@ -139,7 +136,7 @@ export const DatePicker = (props: DatePickerProps): ReactElement => {
     isOpen,
     labelProps: {
       id,
-      'aria-describedby': ariaDescribedBy,
+      'aria-describedby': describedBy,
       'aria-label': ariaLabel,
       'aria-labelledby': ariaLabelledBy,
     },
@@ -162,6 +159,13 @@ export const DatePicker = (props: DatePickerProps): ReactElement => {
   const changeValue = (next: DateString | null, details: ValueChangeDetails): void => {
     setCurrentValue(next);
     onValueChange?.(next, details);
+  };
+
+  const validityOf = (date: DateString | null): Validity =>
+    dateValidityOf({ calendars: settings.calendars, constraints: props, value: date });
+
+  const replaceValue = (next: DateString | null): void => {
+    if (next !== parsedValue) changeValue(next, { validity: validityOf(next) });
   };
 
   // Goal: 이미 고른 날을 다시 골라도 닫힘. onValueChange는 값이 바뀔 때만 오므로 고르기 신호로 닫음 (계약 §3.4 onPick)
@@ -188,11 +192,7 @@ export const DatePicker = (props: DatePickerProps): ReactElement => {
     const restored = parseDateValue(mountedDefault, settings.calendars).value;
     remountField();
     linkedCalendar.restartFrom(restored);
-    if (restored === parsedValue) return;
-    setCurrentValue(restored);
-    onValueChange?.(restored, {
-      validity: dateValidityOf({ calendars: settings.calendars, constraints: props, value: restored }),
-    });
+    replaceValue(restored);
   };
 
   // Constraint: 빈 값은 VALID로 알림. 포커스를 먼저 옮겨, 값이 비며 사라지는 지우기 버튼과 함께 포커스가 body로 떨어지지 않게 함
@@ -220,9 +220,10 @@ export const DatePicker = (props: DatePickerProps): ReactElement => {
   const isVisiblyInvalid =
     sharedProps.invalid === true ||
     (parsedValue !== null && !validateDate(parsedValue, props, { calendars: settings.calendars }).isValid);
-  const isClearShown =
-    isClearable && parsedValue !== null && sharedProps.disabled !== true && sharedProps.readOnly !== true;
+  const isLocked = sharedProps.disabled === true || sharedProps.readOnly === true;
+  const isClearShown = isClearable && parsedValue !== null && !isLocked;
   const clearButton = isClearShown ? <PickerClearButton label={labels.clear} onClear={clearValue} /> : null;
+  const hintSource = { changeValue: replaceValue, isLocked, onInvalidValue, settings };
   return (
     <div
       ref={rootRef}
@@ -231,6 +232,7 @@ export const DatePicker = (props: DatePickerProps): ReactElement => {
         open: isOpen,
         invalid: isVisiblyInvalid,
         calendar: isCalendarLinked ? linkedCalendar.calendarId : undefined,
+        hint: Boolean(hint),
       })}
     >
       {isTriggerMode ? null : (
@@ -239,7 +241,7 @@ export const DatePicker = (props: DatePickerProps): ReactElement => {
           {...sharedProps}
           ref={fieldRef}
           id={id}
-          aria-describedby={ariaDescribedBy}
+          aria-describedby={describedBy}
           aria-label={ariaLabel}
           aria-labelledby={ariaLabelledBy}
           required={required}
@@ -252,9 +254,20 @@ export const DatePicker = (props: DatePickerProps): ReactElement => {
             ? {
                 entryCalendar: linkedCalendar.calendarId,
                 onEntryCalendarChange: changeFieldCalendar,
-                render: renderFieldWithToggle,
               }
             : {})}
+          // Goal: 역법 버튼이 입력 칸보다 앞에 있어, 고른 뒤 탭 순서대로 이어 치고 좁은 화면에서는 윗줄로 올라감
+          render={(fieldProps) => (
+            <>
+              {isCalendarLinked ? <DateField.CalendarToggle /> : null}
+              <div {...fieldProps} />
+              {hint ? (
+                <FieldHint id={hintId} source={hintSource}>
+                  {hint}
+                </FieldHint>
+              ) : null}
+            </>
+          )}
         />
       )}
       {isTriggerMode ? null : clearButton}
@@ -288,6 +301,11 @@ export const DatePicker = (props: DatePickerProps): ReactElement => {
         </Calendar.Root>
       </PickerSurface>
       {isTriggerMode ? clearButton : null}
+      {isTriggerMode && hint ? (
+        <PickerHint id={hintId} source={{ ...hintSource, validity: validityOf(parsedValue), value: parsedValue }}>
+          {hint}
+        </PickerHint>
+      ) : null}
       <HiddenInput
         name={name}
         form={form}
@@ -300,14 +318,6 @@ export const DatePicker = (props: DatePickerProps): ReactElement => {
     </div>
   );
 };
-
-// Goal: 버튼이 입력 칸보다 앞에 있어, 고른 뒤 탭 순서대로 이어 치고 좁은 화면에서는 윗줄로 올라감
-const renderFieldWithToggle = (fieldProps: HTMLAttributes<HTMLDivElement>): ReactElement => (
-  <>
-    <DateField.CalendarToggle />
-    <div {...fieldProps} />
-  </>
-);
 
 // Constraint: commit()은 호출 시점에 onValueChange를 부르므로 같은 클릭에서 닫혀 달력이 언마운트돼도 확정 값이 전달됨 (preflight 1.4)
 const SingleConfirmFooter = ({ labels, onClose }: SingleConfirmFooterProps): ReactElement => {

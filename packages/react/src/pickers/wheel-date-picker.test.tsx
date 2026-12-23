@@ -25,7 +25,7 @@ import {
 import { pressKey } from '../testing/press-key';
 import { settleEffects } from '../testing/settle-effects';
 import { waitForSettling } from '../testing/wait-for-settling';
-import { WheelDatePicker, type WheelDatePickerProps } from './index';
+import { CounterpartDate, usePickerDate, WheelDatePicker, type WheelDatePickerProps } from './index';
 
 const CHIP_PLACEHOLDER = '생년월일';
 const FIELD_NAME = 'bornOn';
@@ -94,6 +94,15 @@ const LunarPicker = ({ initialValue, onValueChange, ...props }: LunarPickerProps
         }}
       />
     </KoreanProvider>
+  );
+};
+
+const DateSetter = ({ date }: { readonly date: string }): ReactElement => {
+  const { setValue } = usePickerDate();
+  return (
+    <button type="button" data-testid="setter" onClick={() => setValue(date)}>
+      {date}
+    </button>
   );
 };
 
@@ -863,6 +872,143 @@ describe('WheelDatePicker', () => {
 
     it('has no axe violations inline', async () => {
       await render(<LunarPicker initialValue="1990-06-23" />);
+
+      await expectNoAxeViolations(document.body);
+    });
+  });
+
+  describe('hint', () => {
+    const HINT_SELECTOR = '[data-lsp-part="picker-hint"]';
+    const LUNAR_VALUE = '1990-05-05[u-ca=dangi]';
+    const hintText = (): string | null | undefined => document.querySelector(HINT_SELECTOR)?.textContent;
+    const openWheel = async (screen: Awaited<ReturnType<typeof render>>): Promise<void> => {
+      await openSheet({
+        initialFocus: screen.getByRole('spinbutton', { name: ko.labels.year }),
+        trigger: screen.getByRole('button', { name: TRIGGER_NAME }),
+      });
+    };
+
+    it('names the calendar of a lunar value in the sheet trigger', async () => {
+      const screen = await render(<LunarPicker presentation="sheet" defaultValue={LUNAR_VALUE} />);
+
+      await expect.element(screen.getByRole('button', { name: TRIGGER_NAME })).toHaveTextContent('음력 1990. 04. 11');
+    });
+
+    it('follows the draft above the confirm button before it is confirmed', async () => {
+      const onValueChange = vi.fn();
+      const screen = await render(
+        <LunarPicker
+          presentation="sheet"
+          defaultValue={LUNAR_VALUE}
+          hint={<CounterpartDate />}
+          onValueChange={onValueChange}
+        />,
+      );
+      expect(document.querySelector(HINT_SELECTOR)).toBeNull();
+      await openWheel(screen);
+      expect(hintText()).toBe('양력 1990년 5월 5일 토요일');
+      expect(document.querySelector(HINT_SELECTOR)?.nextElementSibling?.getAttribute('data-lsp-part')).toBe(
+        'picker-footer',
+      );
+
+      await focusDirectly(screen.getByRole('spinbutton', { name: ko.labels.day }));
+      await userEvent.keyboard('{ArrowDown}');
+
+      await expect.poll(hintText).toBe('양력 1990년 5월 6일 일요일');
+      expect(onValueChange).not.toHaveBeenCalled();
+    });
+
+    it('shows the day an empty sheet would confirm', async () => {
+      const screen = await render(<LunarPicker presentation="sheet" hint={<CounterpartDate />} />);
+
+      await openWheel(screen);
+
+      expect(hintText()).toBe('음력 2026년 9월 4일 수요일');
+    });
+
+    it('stays empty under an inline wheel until a day is chosen', async () => {
+      const screen = await render(<LunarPicker hint={<CounterpartDate />} />);
+      expect(hintText()).toBe('');
+
+      await focusDirectly(screen.getByRole('spinbutton', { name: ko.labels.day }));
+      await userEvent.keyboard('{ArrowDown}');
+
+      await expect.poll(hintText).toBe('음력 2026년 9월 5일 목요일');
+    });
+
+    it('announces only the day where the wheel stops', async () => {
+      const screen = await render(<LunarPicker defaultValue={LUNAR_VALUE} hint={<CounterpartDate />} />);
+      const announced: (string | null)[] = [];
+      const liveLine = document.querySelector(`${HINT_SELECTOR} [aria-live="polite"]`);
+      if (!liveLine) throw new Error('the hint has no live line');
+      const observer = new MutationObserver(() => announced.push(liveLine.textContent));
+      observer.observe(liveLine, { characterData: true, childList: true, subtree: true });
+
+      await focusDirectly(screen.getByRole('spinbutton', { name: ko.labels.day }));
+      await userEvent.keyboard('{ArrowDown}{ArrowDown}{ArrowDown}');
+      await waitForSettling();
+      observer.disconnect();
+
+      expect(announced).toEqual(['양력 1990년 5월 8일 화요일']);
+    });
+
+    it.each(['inline', 'sheet'] as const)('describes the wheel (%s)', async (presentation) => {
+      const screen = await render(<LunarPicker presentation={presentation} hint={<CounterpartDate />} />);
+      if (presentation === 'sheet') await openWheel(screen);
+
+      expect(document.querySelector('[data-lsp-part="wheel"]')?.getAttribute('aria-describedby')).toBe(
+        document.querySelector(HINT_SELECTOR)?.id,
+      );
+    });
+
+    it('moves only the draft of a sheet to a date the hint puts in', async () => {
+      const onValueChange = vi.fn();
+      const screen = await render(
+        <LunarPicker
+          presentation="sheet"
+          defaultValue={LUNAR_VALUE}
+          hint={<DateSetter date="1990-06-23[u-ca=dangi]" />}
+          onValueChange={onValueChange}
+        />,
+      );
+      await openWheel(screen);
+
+      clickNow(screen.getByTestId('setter').element());
+
+      await expect
+        .element(screen.getByRole('spinbutton', { name: ko.labels.month }))
+        .toHaveAttribute('aria-valuetext', '윤5월');
+      await settleEffects();
+      expect(onValueChange).not.toHaveBeenCalled();
+      clickNow(screen.getByRole('button', { name: ko.labels.confirm }).element());
+      expect(onValueChange.mock.calls).toEqual([['1990-06-23[u-ca=dangi]', VALID_DETAILS]]);
+    });
+
+    it('turns an inline wheel to a date the hint puts in and reports it once', async () => {
+      const onValueChange = vi.fn();
+      const screen = await render(
+        <LunarPicker
+          initialValue={LUNAR_VALUE}
+          hint={<DateSetter date="1990-06-23" />}
+          onValueChange={onValueChange}
+        />,
+      );
+
+      clickNow(screen.getByTestId('setter').element());
+
+      await expect
+        .element(screen.getByRole('spinbutton', { name: ko.labels.month }))
+        .toHaveAttribute('aria-valuetext', '6월');
+      await settleEffects();
+      expect(onValueChange.mock.calls).toEqual([['1990-06-23', VALID_DETAILS]]);
+      expect(pressedCalendarIn('wheel-calendar-toggle')).toBe(ko.calendarNames.gregory);
+    });
+
+    it('has no axe violations in a sheet', async () => {
+      const screen = await render(
+        <LunarPicker presentation="sheet" defaultValue={LUNAR_VALUE} hint={<CounterpartDate />} />,
+      );
+      await openWheel(screen);
 
       await expectNoAxeViolations(document.body);
     });

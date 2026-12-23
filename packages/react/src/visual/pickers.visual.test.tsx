@@ -5,6 +5,7 @@ import { page } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
 import { Calendar, RangeCalendar } from '../index';
 import {
+  CounterpartDate,
   DatePicker,
   DateRangePicker,
   DateTimePicker,
@@ -93,12 +94,19 @@ const SUBJECTS: readonly Subject[] = [
   {
     name: 'date-picker-lunar',
     hasPopover: false,
-    element: <DatePicker presentation="popover" defaultValue="1990-06-23[u-ca=dangi]" />,
+    element: <DatePicker presentation="popover" defaultValue="1990-06-23[u-ca=dangi]" hint={<CounterpartDate />} />,
   },
   {
     name: 'wheel-date-picker-lunar-sheet',
     hasPopover: true,
-    element: <WheelDatePicker presentation="sheet" defaultOpen defaultValue="1990-06-23[u-ca=dangi]" />,
+    element: (
+      <WheelDatePicker
+        presentation="sheet"
+        defaultOpen
+        defaultValue="1990-06-23[u-ca=dangi]"
+        hint={<CounterpartDate />}
+      />
+    ),
     stageStyle: { inset: 0, position: 'fixed' },
   },
   { name: 'wheel-time-picker', hasPopover: false, element: <WheelTimePicker defaultValue="09:30" /> },

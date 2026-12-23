@@ -87,6 +87,8 @@ export interface WheelDateApi {
   selectMonth(monthCode: MonthCode): void;
   selectDay(day: number): void;
   setEntryCalendar(calendarId: CalendarId): void;
+  // Goal: 세 열을 한 번에 이 날로 옮김. 역법도 값의 역법이 되고, null이면 보이던 날에 머문 채 값만 비움
+  setValue(value: DateString | null): void;
   focus(): void;
   getWheelRootProps(): WheelDateRootProps;
   getHiddenInputProps(): HiddenInputProps;
@@ -166,17 +168,19 @@ export const useWheelDate = (props: UseWheelDateProps): WheelDateApi => {
     setPosition((previous) => ({ ...previous, calendarId: requested }));
   }, [props.entryCalendar]);
 
+  // Constraint: null이면 휠 위치는 두고 공개 값만 비움. 휠에 보이던 날을 사용자가 고른 값처럼 알리지 않음 (preflight 2.12)
+  const moveTo = (next: DateString | null): void =>
+    setPosition((previous) => {
+      if (next !== null) return selectedPositionOf(next);
+      return previous.hasSelection ? { ...previous, hasSelection: false } : previous;
+    });
+
   useValueBridge<DateString>({
     committedValue: value,
     controlled,
     isEqual: Object.is,
     // Constraint: 부모가 다른 역법으로 적힌 값을 주면 휠의 역법도 그 역법이 됨(값 우선). 부모가 한 일이라 onEntryCalendarChange는 부르지 않음
-    // Constraint: 부모가 null을 주면 휠 위치는 두고 공개 값만 비움. 휠에 보이던 날을 사용자가 고른 값처럼 알리지 않음 (preflight 2.12)
-    syncStore: (next) =>
-      setPosition((previous) => {
-        if (next !== null) return selectedPositionOf(next);
-        return previous.hasSelection ? { ...previous, hasSelection: false } : previous;
-      }),
+    syncStore: moveTo,
     onValueChange: (next) => props.onValueChange?.(next, { validity }),
   });
 
@@ -194,6 +198,12 @@ export const useWheelDate = (props: UseWheelDateProps): WheelDateApi => {
     findCalendar(settings.calendars, calendarId);
     setPosition((previous) => ({ ...previous, calendarId }));
     props.onEntryCalendarChange?.(calendarId);
+  };
+
+  const setValue = (next: DateString | null): void => {
+    // Constraint: 모르는 역법의 값은 setEntryCalendar처럼 호출한 곳에서 드러나게 함
+    if (next !== null) findCalendar(settings.calendars, calendarIdOf(next));
+    moveTo(next);
   };
 
   // Goal: 비제어일 때만 form reset으로 처음 기본값(없으면 오늘을 따르는 빈 휠)으로 돌아감. 제어 값은 부모가 정함
@@ -225,6 +235,7 @@ export const useWheelDate = (props: UseWheelDateProps): WheelDateApi => {
     selectMonth: (nextMonthCode) => selectFields({ ...fields, monthCode: nextMonthCode }),
     selectDay: (day) => selectFields({ ...fields, day }),
     setEntryCalendar,
+    setValue,
     focus,
     // Constraint: 열 사이 이동은 휠 안이므로 휠 전체를 벗어날 때만 onBlur를 알림
     getWheelRootProps: () => ({
