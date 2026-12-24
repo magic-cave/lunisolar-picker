@@ -25,6 +25,7 @@ install-browsers:
 
 test:
     pnpm -r --filter "./packages/**" run test
+    pnpm --filter @lunisolar-picker/docs run test
 
 build:
     pnpm -r --filter "./packages/**" run build
@@ -50,6 +51,7 @@ fixtures: build
 docs-build: build
     pnpm --filter @lunisolar-picker/docs run build
     pnpm --filter @lunisolar-picker/docs run typecheck
+    pnpm exec tsx scripts/assert-markup.ts apps/docs/dist/index.html '<astro-island' 'client="only"' 'playground-slot'
     pnpm exec tsx scripts/assert-markup.ts apps/docs/dist/getting-started/index.html '<astro-island' 'client="only"'
     pnpm exec tsx scripts/assert-markup.ts apps/docs/dist/pickers/date-range-picker/index.html '<astro-island' 'client="only"'
     pnpm exec tsx scripts/assert-markup.ts apps/docs/dist/parts/calendar/index.html '<astro-island' 'Rendering a day'

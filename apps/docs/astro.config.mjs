@@ -7,7 +7,8 @@ export default defineConfig({
   integrations: [
     starlight({
       title: 'lunisolar-picker',
-      description: 'Modern, accessible date pickers for React with optional Korean lunisolar calendar support.',
+      description:
+        "React date pickers that let users enter Korean lunar dates, leap months and 30th days included, and store them in Temporal's calendar format.",
       customCss: ['./src/styles/docs.css'],
       editLink: { baseUrl: 'https://github.com/magic-cave/lunisolar-picker/edit/main/apps/docs/' },
       social: [{ icon: 'github', label: 'GitHub', href: 'https://github.com/magic-cave/lunisolar-picker' }],

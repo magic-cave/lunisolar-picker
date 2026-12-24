@@ -16,7 +16,7 @@ pnpm add @lunisolar-picker/react @lunisolar-picker/core @lunisolar-picker/calend
 
 - Everything lives in `@layer lunisolar-picker`, so your utilities override it without `!important`.
 - Dark mode: `.dark` or `[data-theme="dark"]` on `html` or `body`. Follow the OS with `[data-theme="system"]`.
-- Tokens: `--lsp-bg`, `--lsp-surface`, `--lsp-fg`, `--lsp-muted`, `--lsp-subtle`, `--lsp-placeholder`, `--lsp-border`, `--lsp-accent`, `--lsp-accent-fg`, `--lsp-range-bg`, `--lsp-ring`, `--lsp-focus`, `--lsp-danger`, `--lsp-shadow-popover`, `--lsp-backdrop`, `--lsp-radius`, `--lsp-cell-size`, `--lsp-wheel-item-size`, `--lsp-wheel-visible-count`, `--lsp-duration`.
+- Tokens: `--lsp-bg`, `--lsp-surface`, `--lsp-fg`, `--lsp-muted`, `--lsp-subtle`, `--lsp-placeholder`, `--lsp-border`, `--lsp-accent`, `--lsp-accent-fg`, `--lsp-range-bg`, `--lsp-ring`, `--lsp-focus`, `--lsp-danger`, `--lsp-shadow-popover`, `--lsp-backdrop`, `--lsp-radius`, `--lsp-control-size`, `--lsp-cell-size`, `--lsp-wheel-item-size`, `--lsp-wheel-visible-count`, `--lsp-duration`.
 
 ## Links
 

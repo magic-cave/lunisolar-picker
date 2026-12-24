@@ -14,13 +14,18 @@ hero:
 ---
 
 import { Card, CardGrid } from '@astrojs/starlight/components';
+import { Playground } from '../../components/playground/Playground';
+
+<div class="playground-slot not-content">
+  <Playground client:only="react" />
+</div>
 
 <CardGrid>
   <Card title="Korean lunar dates" icon="star">
     Add `dangi` and users can enter lunar dates, leap months and 30th days. Data comes from the Korea Astronomy and Space Science Institute (KASI).
   </Card>
-  <Card title="Six pickers" icon="seti:react">
-    Date, date range, month, wheel date, wheel time and time pickers that work with mouse, keyboard and touch.
+  <Card title="Seven pickers" icon="seti:react">
+    Date, date and time, date range, month, wheel date, wheel time and time pickers that work with mouse, keyboard and touch.
   </Card>
   <Card title="Headless core" icon="setting">
     State lives in a framework-agnostic core. React parts render it; you can rebuild any picker from the same parts.
