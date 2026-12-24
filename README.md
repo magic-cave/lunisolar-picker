@@ -80,6 +80,8 @@ A date entered in lunar mode keeps its solar day and records how it was entered,
 
 When a lunar date stops existing while the user scrolls a wheel or moves through a calendar, the picker moves it to the nearest one: a leap month that the new year lacks becomes the regular month, and day 30 becomes day 29. Typed input is never changed; the field reports `'invalid-date'` instead. In a date field, <kbd>L</kbd> toggles the leap month.
 
+A stored lunar birthday also gives its solar day in later years: `nextAnniversary` and `listAnniversaries` from `@lunisolar-picker/calendar/anniversary` handle years without the leap month and months without a day 30, on a server too. See [Lunar birthdays](https://lunisolar.magic-cave.com/guides/lunar-birthdays/). _Added in 0.5.0._
+
 Lunar dates cover lunar 1 January 1900 to lunar 30 November 2050 (solar 12 January 2051), the end of the published KASI data. See the [lunar calendar guide](https://lunisolar.magic-cave.com/guides/lunar-calendar/).
 
 ## Pickers

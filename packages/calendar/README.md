@@ -21,6 +21,18 @@ formatDate(epochDayOf('2026-10-14'), dangi);
 isSameDay('2026-10-14', '2026-10-14[u-ca=dangi]'); // true
 ```
 
+To find the solar day of a stored lunar birthday in the coming years, use the `anniversary` entry. It moves a leap month birthday to the regular month in years without that leap month, and day 30 to day 29 in shorter months, and says why it moved. You can choose the next day or skip those years instead. See [Lunar birthdays](https://lunisolar.magic-cave.com/guides/lunar-birthdays/). _Added in 0.5.0._
+
+```ts
+import { listAnniversaries, nextAnniversary } from '@lunisolar-picker/calendar/anniversary';
+import { dangi } from '@lunisolar-picker/calendar/dangi';
+
+nextAnniversary('1990-06-23[u-ca=dangi]', { calendars: [dangi], from: '2026-12-23' });
+// { isOk: true, value: { value: '2027-06-05[u-ca=dangi]', year: 2027, moveReasons: ['no-leap-month'] } }
+listAnniversaries('1990-06-23[u-ca=dangi]', { calendars: [dangi], from: '2026-12-23', count: 10 });
+// { isOk: true, value: { anniversaries: [ … ], stoppedBy: null } }
+```
+
 - `gregory`: proleptic Gregorian, years 1–9999.
 - `dangi` (separate entry): Korean lunisolar calendar from KASI data, lunar 1900-01-01 to 2050-11-30 (solar 1900-01-31 to 2051-01-12).
 - Values: `DateString`, `TimeString`, `MonthString` and `DateRangeValue`, with strict parse and format functions that return a `Result` instead of throwing.

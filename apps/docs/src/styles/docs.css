@@ -16,6 +16,19 @@
   color: var(--sl-color-gray-2);
 }
 
+.anniversary-table {
+  inline-size: 100%;
+  border-collapse: collapse;
+  font-size: var(--sl-text-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.anniversary-table :is(th, td) {
+  padding: 0.5rem 0.75rem 0.5rem 0;
+  border-block-end: 1px solid var(--sl-color-gray-5);
+  text-align: start;
+}
+
 /* Constraint: 점을 흐름 밖에 띄워야 점이 있는 칸의 숫자도 다른 칸과 같은 높이에 있음 */
 .holiday-dot {
   position: absolute;

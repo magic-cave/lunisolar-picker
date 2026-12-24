@@ -5,6 +5,13 @@ import { build } from 'esbuild';
 const SIZE_BUDGETS: readonly SizeBudget[] = [
   { label: '@lunisolar-picker/calendar', entry: 'packages/calendar/dist/index.js', maxGzipBytes: 2431 },
   { label: '@lunisolar-picker/calendar/dangi', entry: 'packages/calendar/dist/dangi.js', maxGzipBytes: 3072 },
+  // Constraint: 이 입구는 루트를 패키지 이름으로 가져와 함께 쓰고 루트는 위에서 따로 재므로 더해지는 몫만 잼
+  {
+    label: '@lunisolar-picker/calendar/anniversary (on top of the root)',
+    entry: 'packages/calendar/dist/anniversary.js',
+    external: ['@lunisolar-picker/calendar'],
+    maxGzipBytes: 896,
+  },
   { label: 'dangi table only', entry: 'packages/calendar/src/dangi/dangi-table.generated.ts', maxGzipBytes: 1024 },
   { label: '@lunisolar-picker/core', entry: 'packages/core/dist/index.js', maxGzipBytes: 11520 },
   { label: '@lunisolar-picker/core/locales/ko', entry: 'packages/core/dist/locales/ko.js', maxGzipBytes: 2112 },

@@ -45,6 +45,11 @@
       "types": "./dist/dangi.d.ts",
       "default": "./dist/dangi.js"
     },
+    "./anniversary": {
+      "@lunisolar-picker/source": "./src/anniversary.ts",
+      "types": "./dist/anniversary.d.ts",
+      "default": "./dist/anniversary.js"
+    },
     "./package.json": "./package.json"
   },
   "engines": {

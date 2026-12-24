@@ -1,0 +1,70 @@
+---
+title: Lunar birthdays
+description: Find the solar day of a stored lunar birthday each year, including leap months and 30th days.
+---
+
+import { LunarBirthdayDemo } from '../../../components/demos/LunarBirthdayDemo';
+
+A lunar birthday falls on a different solar day every year. Enter one to see its next ten years:
+
+<LunarBirthdayDemo client:only="react" />
+
+## Find the next one
+
+`@lunisolar-picker/calendar/anniversary` reads the string a picker stores. It has no React or DOM dependency, so it also runs on a server, for example in a daily reminder job. _Added in 0.5.0._
+
+```ts
+import { listAnniversaries, nextAnniversary } from '@lunisolar-picker/calendar/anniversary';
+import { dangi } from '@lunisolar-picker/calendar/dangi';
+
+// Born on day 1 of leap month 5, 1990
+const birthday = '1990-06-23[u-ca=dangi]';
+
+nextAnniversary(birthday, { calendars: [dangi], from: '2026-12-23' });
+// { isOk: true, value: { value: '2027-06-05[u-ca=dangi]', year: 2027, moveReasons: ['no-leap-month'] } }
+
+listAnniversaries(birthday, { calendars: [dangi], from: '2026-12-23', count: 10 });
+// { isOk: true, value: { anniversaries: [ …10 items ], stoppedBy: null } }
+```
+
+`from` is the first day to consider, and an anniversary on that day counts. The date itself is the earliest result, however early `from` is. Pass today in your user's time zone: the library does not read the clock.
+
+Each anniversary has:
+
+| | |
+|---|---|
+| `value` | The day, in the same calendar as the birthday. The first ten characters are the solar date: `value.slice(0, 10)`. |
+| `year` | The lunar year it belongs to. A birthday in lunar month 12 usually falls in January or February of the next solar year. |
+| `moveReasons` | Empty when the month and day are the original ones. Otherwise `'no-leap-month'`, `'no-such-day'` or both. |
+
+A solar value works the same way without `calendars`, which settles 29 February.
+
+## Years without that day
+
+Not every year has a leap month 5, and a lunar month has 29 or 30 days. Families settle this differently, so choose the rule your users expect:
+
+| Option | Value | In a year without the day |
+|---|---|---|
+| `leapMonth` | `'regular'` (default) | Uses the regular month with the same number. |
+| | `'skip'` | Leaves the year out. |
+| `missingDay` | `'previous-day'` (default) | Uses the last day of the month: day 29, or solar 28 February. |
+| | `'next-day'` | Uses the first day of the next month, or solar 1 March. |
+| | `'skip'` | Leaves the year out. |
+
+In years that have the leap month, the birthday stays in the leap month.
+
+```ts
+// Born on day 30 of month 8, 1990. In 2027 that month has 29 days.
+const birthday = '1990-10-18[u-ca=dangi]';
+const options = { calendars: [dangi], from: '2027-01-01' };
+
+nextAnniversary(birthday, options);                               // 2027-09-29
+nextAnniversary(birthday, { ...options, missingDay: 'next-day' }); // 2027-09-30
+nextAnniversary(birthday, { ...options, missingDay: 'skip' });     // 2029-10-07
+```
+
+## When the data ends
+
+The lunar data ends on lunar 30 November 2050 (see [Supported range](../lunar-calendar/#supported-range)). `listAnniversaries` then returns the ones it found and sets `stoppedBy` to `'outside-calendar-range'`; otherwise `stoppedBy` is `null`. `nextAnniversary` returns `{ isOk: false, error: 'outside-calendar-range' }` when there is none left.
+
+A string that is not a date, or a lunar value without its calendar in `calendars`, gives `{ isOk: false, error: 'invalid-date' }`. A `count` below 1 throws `LunisolarPickerError`.

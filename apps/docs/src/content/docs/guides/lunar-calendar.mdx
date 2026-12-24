@@ -33,7 +33,7 @@ A date entered in lunar mode keeps the same solar day in ISO form and adds a cal
 | Solar 14 October 2026 | `'2026-10-14'` |
 | Lunar 4 September 2026 (the same day) | `'2026-10-14[u-ca=dangi]'` |
 
-The annotation records how the user entered the date, which matters for things like lunar birthdays. A picker opens a value in the calendar it was entered in. To compare days regardless of calendar, use `isSameDay`:
+The annotation records how the user entered the date, which matters for things like [lunar birthdays](../lunar-birthdays/). A picker opens a value in the calendar it was entered in. To compare days regardless of calendar, use `isSameDay`:
 
 ```ts
 import { isSameDay, parseDate } from '@lunisolar-picker/calendar';

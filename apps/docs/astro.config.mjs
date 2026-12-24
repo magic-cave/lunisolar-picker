@@ -42,6 +42,7 @@ export default defineConfig({
           items: [
             'guides/customizing-pickers',
             'guides/lunar-calendar',
+            'guides/lunar-birthdays',
             'guides/forms',
             'guides/nextjs',
             'guides/accessibility',
