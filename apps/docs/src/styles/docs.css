@@ -29,6 +29,10 @@
   text-align: start;
 }
 
+.anniversary-table :is(th, td):not(:last-child) {
+  white-space: nowrap;
+}
+
 /* Constraint: 점을 흐름 밖에 띄워야 점이 있는 칸의 숫자도 다른 칸과 같은 높이에 있음 */
 .holiday-dot {
   position: absolute;
