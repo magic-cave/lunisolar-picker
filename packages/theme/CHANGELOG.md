@@ -1,5 +1,24 @@
 # @lunisolar-picker/theme
 
+## 0.5.0
+
+### Minor Changes
+
+- ad2a040: Let users check a lunar date before they save it. Put `<CounterpartDate />` in the new `hint` slot of `DatePicker` or `WheelDatePicker` and the same day appears in the other calendar: lunar 11 April 1990 shows "양력 1990년 5월 5일 토요일", and a solar date shows its lunar day. In a wheel sheet the line follows the draft, above Confirm. Outside a picker, use `<CounterpartDate value={saved} />`.
+  
+  **`displayValue` changes for lunar values.** The text in the `WheelDatePicker` trigger and the `displayValue` passed to `renderTrigger` (`DatePicker`, `DateRangePicker`, `DateTimePicker`, `WheelDatePicker`) now name the calendar, for example `음력 1990. 04. 11` instead of `1990. 04. 11`. If your trigger adds the calendar name itself, remove it. Solar values and stored values do not change.
+  
+  For your own hint, `usePickerDate()` returns the date on screen, its validity and `setValue`. `useWheelDate` also returns `setValue`. Update the theme together with the react package so the hint is styled.
+- 5e4f2e1: Let users enter a lunar date as lunar from the start. When more than one calendar is enabled, `DatePicker` now shows solar and lunar buttons before the field and `WheelDatePicker` shows them above the drums, also in its sheet. Press "Lunar" and type `19900501` to get lunar 1 May 1990.
+  
+  **Screens with lunar dates turned on get new buttons.** Set `showsCalendarToggle={false}` to keep them as they were. `WheelDatePicker` does not show the buttons when the app sets `entryCalendar`, and pickers with one calendar do not change. In a `DatePicker` with the buttons, switching inside the calendar also switches an empty field.
+  
+  For your own layouts, use the new parts `DateField.CalendarToggle` and `Wheel.CalendarToggle`. Update the theme together with the react package so the buttons are styled.
+
+### Patch Changes
+
+- adecddd: The READMEs on npm now also list `DateTimePicker`, `DateTimeField`, `TimeColumns`, `useDateTimeField` and `useWheelTime` in React, and the `--lsp-control-size` token in the theme.
+
 ## 0.4.1
 
 No changes in this release.
