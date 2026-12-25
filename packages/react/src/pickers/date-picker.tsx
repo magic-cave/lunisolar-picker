@@ -228,7 +228,7 @@ export const DatePicker = (props: DatePickerProps): ReactElement => {
   const isLocked = sharedProps.disabled === true || sharedProps.readOnly === true;
   const isClearShown = isClearable && parsedValue !== null && !isLocked;
   const clearButton = isClearShown ? <PickerClearButton label={labels.clear} onClear={clearValue} /> : null;
-  const hintSource = { changeValue: replaceValue, isLocked, onInvalidValue, settings };
+  const hintSource = { changeValue: replaceValue, isLocked, onInvalidValue, settings, validityOf };
   return (
     <div
       ref={rootRef}
@@ -310,7 +310,7 @@ export const DatePicker = (props: DatePickerProps): ReactElement => {
       </PickerSurface>
       {isTriggerMode ? clearButton : null}
       {isTriggerMode && hint ? (
-        <PickerHint id={hintId} source={{ ...hintSource, validity: validityOf(parsedValue), value: parsedValue }}>
+        <PickerHint id={hintId} source={{ ...hintSource, value: parsedValue }}>
           {hint}
         </PickerHint>
       ) : null}

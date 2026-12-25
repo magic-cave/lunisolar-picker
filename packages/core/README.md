@@ -17,6 +17,8 @@ validateRange({ start: '2026-10-01', end: '2026-12-31' }, { maxDays: 60 });
 
 Locales: `@lunisolar-picker/core/locales/en`, `/ko` and `/ja`. Add your own with `defineLocale`.
 
+For dates in a month that also has a leap month, `leapMonthTwinOf` from `@lunisolar-picker/core/guidance` finds the same day in the other month.
+
 Most apps use this package through `@lunisolar-picker/react`.
 
 ## Links

@@ -3,6 +3,7 @@ title: Korean lunar calendar
 description: Accept and display Korean lunar dates, including leap months and 30th days.
 ---
 
+import { LeapMonthChoiceDemo } from '../../../components/demos/LeapMonthChoiceDemo';
 import { LunarDatePickerDemo } from '../../../components/demos/LunarDatePickerDemo';
 import { LunarWheelDatePickerDemo } from '../../../components/demos/LunarWheelDatePickerDemo';
 
@@ -138,6 +139,54 @@ A calendar you have not enabled, or a saved value the calendar cannot write, is 
 The wheel below opens on leap 2nd month, day 15 of 2023. Scroll the year to 2024, which has no leap 2nd month, and the month moves to the regular 2nd month.
 
 <LunarWheelDatePickerDemo client:only="react" />
+
+### Ask which month was meant
+
+Lunar 1990 has a 5th month and a leap 5th month. Someone who only knows "the 5th month" gets the regular one unless they notice the other, and the solar day is then about a month off. `LeapMonthChoice` in the `hint` slot asks, only while the date on screen falls in such a month:
+
+<LeapMonthChoiceDemo client:only="react" />
+
+```tsx
+import { CounterpartDate, LeapMonthChoice, WheelDatePicker } from '@lunisolar-picker/react/pickers';
+
+<WheelDatePicker
+  presentation="sheet"
+  hint={
+    <>
+      <CounterpartDate />
+      <LeapMonthChoice />
+    </>
+  }
+/>;
+```
+
+Each button also shows its solar date, so people can compare it with one they know. Pressing a button moves the field or the wheel to that month. In a wheel sheet only the draft changes until Confirm. Leaving the question alone keeps the date as it is. It works the same in `DatePicker`.
+
+Nothing is asked for a solar, empty or half-typed date, for a day that only one of the two months has, when one of the two days is outside `min` and `max` or disabled, or while the picker is disabled or read-only. With the Mono theme, a sheet keeps room for the question so that Confirm stays in place.
+
+The texts come in English, Japanese and Korean, chosen by the `id` of the locale; other locales get English. Replace either one with `texts`:
+
+```tsx
+<LeapMonthChoice
+  texts={{
+    formatQuestion: ({ month, year }) => `${year} had month ${month} twice. Which one?`,
+    formatOption: ({ day, isLeapMonth, month, solarDay, solarMonthName }) =>
+      `${isLeapMonth ? 'Second' : 'First'} month ${month}, day ${day} (${solarMonthName} ${solarDay})`,
+  }}
+/>
+```
+
+For your own UI, `leapMonthTwinOf` returns the same day in the other month, or `null`:
+
+```ts
+import { dangi } from '@lunisolar-picker/calendar/dangi';
+import { leapMonthTwinOf } from '@lunisolar-picker/core/guidance';
+
+leapMonthTwinOf(dangi, { year: 1990, monthCode: 'M05', day: 1 }); // { year: 1990, monthCode: 'M05L', day: 1 }
+leapMonthTwinOf(dangi, { year: 1991, monthCode: 'M05', day: 1 }); // null
+```
+
+_`LeapMonthChoice` and `@lunisolar-picker/core/guidance` were added in 0.5.0._
 
 ## Supported range
 

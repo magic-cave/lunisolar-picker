@@ -6,6 +6,8 @@ export type { DateRangePickerProps } from './date-range-picker';
 export { DateRangePicker } from './date-range-picker';
 export type { DateTimePickerProps, TimeLayout } from './date-time-picker';
 export { DateTimePicker } from './date-time-picker';
+export type { LeapMonthChoiceProps } from './leap-month-choice';
+export { LeapMonthChoice } from './leap-month-choice';
 export type { MonthPickerProps } from './month-picker';
 export { MonthPicker } from './month-picker';
 export type { PickerDate } from './picker-date';

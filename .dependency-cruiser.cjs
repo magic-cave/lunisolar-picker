@@ -60,7 +60,8 @@ module.exports = {
       from: { path: '^packages/react/src' },
       to: {
         path: '^packages/(calendar|core)/src/',
-        pathNot: '^packages/calendar/src/(index|dangi/index)\\.ts$|^packages/core/src/(index|locales/(ko|en|ja))\\.ts$',
+        pathNot:
+          '^packages/calendar/src/(index|dangi/index)\\.ts$|^packages/core/src/(index|guidance/index|locales/(ko|en|ja))\\.ts$',
       },
     },
     {

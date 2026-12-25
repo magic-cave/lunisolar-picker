@@ -14,6 +14,7 @@ const SIZE_BUDGETS: readonly SizeBudget[] = [
   },
   { label: 'dangi table only', entry: 'packages/calendar/src/dangi/dangi-table.generated.ts', maxGzipBytes: 1024 },
   { label: '@lunisolar-picker/core', entry: 'packages/core/dist/index.js', maxGzipBytes: 11520 },
+  { label: '@lunisolar-picker/core/guidance', entry: 'packages/core/dist/guidance.js', maxGzipBytes: 2048 },
   { label: '@lunisolar-picker/core/locales/ko', entry: 'packages/core/dist/locales/ko.js', maxGzipBytes: 2112 },
   { label: '@lunisolar-picker/core/locales/en', entry: 'packages/core/dist/locales/en.js', maxGzipBytes: 2112 },
   { label: '@lunisolar-picker/core/locales/ja', entry: 'packages/core/dist/locales/ja.js', maxGzipBytes: 2112 },

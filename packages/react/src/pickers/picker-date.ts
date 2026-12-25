@@ -17,11 +17,15 @@ export interface PickerDate {
 }
 
 // Constraint: 해석·잠금 판단은 usePickerDate에 두고 picker는 재료만 넘김. hint를 쓰지 않는 앱의 번들에 그 코드가 들어가지 않음
-export type PickerDateSource = Pick<PickerDate, 'validity' | 'value'> & {
+export type PickerDateSource = Pick<PickerDate, 'value'> & {
   readonly changeValue: (value: DateString | null) => void;
   readonly isLocked: boolean;
   readonly onInvalidValue: SharedPickerProps['onInvalidValue'];
   readonly settings: Pick<PickerSettings, 'calendars' | 'locale'>;
+  // Goal: 입력 칸·휠만 아는 까닭(incomplete 등). 없으면 보이는 날을 validityOf로 판정함
+  readonly validity?: Validity | undefined;
+  // Goal: 안내가 권하려는 날을 picker의 min·max·isDateDisabled로 미리 판정함
+  readonly validityOf: (value: DateString | null) => Validity;
 };
 
 export const usePickerDate = (): PickerDate => {
@@ -29,7 +33,8 @@ export const usePickerDate = (): PickerDate => {
   if (!source) {
     throw new LunisolarPickerError('usePickerDate must be used inside the hint of DatePicker or WheelDatePicker');
   }
-  const { changeValue, isLocked, onInvalidValue, settings, validity, value } = source;
+  const { changeValue, isLocked, onInvalidValue, settings, validityOf, value } = source;
+  const validity = source.validity ?? validityOf(value);
   // Constraint: 읽지 못한 날짜는 앱 실수이므로 값을 바꾸지 않고 picker의 onInvalidValue로 알림 (usePickerSelection과 같음)
   const setValue = (next: string | null): void => {
     if (isLocked) return;
