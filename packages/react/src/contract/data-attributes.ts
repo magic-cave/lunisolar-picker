@@ -79,6 +79,7 @@ export const PART_NAMES = [
   'picker-clear',
   'picker-hint',
   'counterpart-date',
+  'leap-month-choice',
 ] as const;
 
 export type DataAttribute = (typeof DATA_ATTRIBUTES)[number];

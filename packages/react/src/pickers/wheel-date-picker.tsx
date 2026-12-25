@@ -72,6 +72,7 @@ type HintSlot = {
   readonly describedBy: string | undefined;
   readonly id: string;
   readonly onInvalidValue: UseWheelDateProps['onInvalidValue'];
+  readonly validityOf: (value: DateString | null) => Validity;
 };
 
 type InlineWheelProps = {
@@ -190,7 +191,13 @@ export const WheelDatePicker = (props: WheelDatePickerProps): ReactElement => {
   const triggerRef = useRef<HTMLButtonElement | null>(null);
   const isSheet = presentation === 'sheet';
   const { describedBy, hintId } = useHintLink(hint, isSheet ? undefined : ariaDescribedBy);
-  const hintSlot = { content: hint, describedBy, id: hintId, onInvalidValue };
+  const hintSlot: HintSlot = {
+    content: hint,
+    describedBy,
+    id: hintId,
+    onInvalidValue,
+    validityOf: (date) => dateValidityOf({ calendars: settings.calendars, constraints: props, value: date }),
+  };
   const { labels } = settings.locale;
   const parsed = parseDateValue(currentValue, settings.calendars);
   const parsedValue = parsed.value;
@@ -464,6 +471,7 @@ const WheelHint = ({ hint, validity, value, wheel }: WheelHintProps): ReactEleme
         onInvalidValue: hint.onInvalidValue,
         settings: wheel.context,
         validity,
+        validityOf: hint.validityOf,
         value,
       }}
     >

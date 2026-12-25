@@ -883,6 +883,7 @@
     [data-lsp-part="calendar-toggle"] > button:not([data-selected], [data-disabled]):hover,
     [data-lsp-part="date-field-calendar-toggle"] > button:not([data-selected], [data-disabled]):hover,
     [data-lsp-part="wheel-calendar-toggle"] > button:not([data-selected], [data-disabled]):hover,
+    [data-lsp-part="leap-month-choice"] button:not([data-selected]):hover,
     [data-lsp-part="calendar-month-grid"]:not([data-disabled]) td:not([data-selected], [data-disabled]) > button:hover,
     [data-lsp-part="calendar-year-grid"]:not([data-disabled]) td:not([data-selected], [data-disabled]) > button:hover {
       background: var(--lsp-range-bg);
@@ -907,7 +908,8 @@
   [data-lsp-part="calendar-view-button"]:focus-visible,
   [data-lsp-part="calendar-toggle"] > button:focus-visible,
   [data-lsp-part="date-field-calendar-toggle"] > button:focus-visible,
-  [data-lsp-part="wheel-calendar-toggle"] > button:focus-visible {
+  [data-lsp-part="wheel-calendar-toggle"] > button:focus-visible,
+  [data-lsp-part="leap-month-choice"] button:focus-visible {
     outline: 2px solid var(--lsp-focus);
     outline-offset: 2px;
   }
@@ -941,6 +943,7 @@
     [data-lsp-part="calendar-toggle"] > button[data-selected],
     [data-lsp-part="date-field-calendar-toggle"] > button[data-selected],
     [data-lsp-part="wheel-calendar-toggle"] > button[data-selected],
+    [data-lsp-part="leap-month-choice"] button[data-selected],
     [data-lsp-part="calendar-month-grid"] [data-selected] > button,
     [data-lsp-part="calendar-year-grid"] [data-selected] > button {
       forced-color-adjust: none;
@@ -1022,6 +1025,7 @@
     [data-lsp-part="calendar-toggle"] > button:focus-visible,
     [data-lsp-part="date-field-calendar-toggle"] > button:focus-visible,
     [data-lsp-part="wheel-calendar-toggle"] > button:focus-visible,
+    [data-lsp-part="leap-month-choice"] button:focus-visible,
     [data-lsp-part="calendar-cell"] > button:focus-visible,
     [data-lsp-part="calendar-month-grid"] button:focus-visible,
     [data-lsp-part="calendar-year-grid"] button:focus-visible {
@@ -1322,6 +1326,39 @@
   /* 비어 있어도 한 줄을 차지해, 날짜가 나타날 때 아래의 확인 버튼이 밀리지 않음 */
   [data-lsp-part="counterpart-date"] {
     min-block-size: 1.5em;
+  }
+
+  /* 평달과 윤달 중 고르는 두 버튼. 좁은 화면에서는 글이 두 줄이 되므로 처음부터 두 줄이 들어가는 높이로 둠 */
+  [data-lsp-part="leap-month-choice"] > div + div {
+    display: flex;
+    gap: 8px;
+    margin-block-start: 6px;
+  }
+
+  [data-lsp-part="leap-month-choice"] button {
+    flex: 1 1 0;
+    min-inline-size: 0;
+    min-block-size: 44px;
+    padding: 2px 8px;
+    border: 1px solid var(--lsp-border);
+    border-radius: var(--lsp-radius);
+    background: var(--lsp-surface);
+    color: var(--lsp-fg);
+    font: inherit;
+    line-height: 1.35;
+    cursor: pointer;
+  }
+
+  /* 선택은 역법 버튼처럼 잉크색 채움 */
+  [data-lsp-part="leap-month-choice"] button[data-selected] {
+    border-color: var(--lsp-accent);
+    background: var(--lsp-accent);
+    color: var(--lsp-accent-fg);
+  }
+
+  /* 물을 것이 없어도 물음 한 줄과 버튼의 자리를 지켜, 휠을 굴리는 동안 시트 높이와 확인 버튼 자리가 바뀌지 않음 */
+  [data-lsp-part="sheet"] [data-lsp-part="leap-month-choice"] {
+    min-block-size: calc(1.5em + 6px + 44px);
   }
 
   /* 값을 보이는 트리거가 아직 placeholder를 보일 때는 입력 칸의 빈 칸과 같은 흐린 글자로 둠 */

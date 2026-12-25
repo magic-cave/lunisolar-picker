@@ -18,6 +18,7 @@ const INVALID_SELECTED_MONTH_PARTS = [
   '[data-lsp-part="month-calendar"][data-invalid]',
   '[data-lsp-part="calendar-month-grid"] [data-selected]',
 ];
+const LEAP_MONTH_CHOICE_BUTTON = '[data-lsp-part="leap-month-choice"] button';
 const LEAF_RULE_PATTERN = /([^{}]+)\{([^{}]*)\}/g;
 const MONO_FILE = '../src/mono.css';
 const OUT_OF_RANGE_MONTH_SELECTOR =
@@ -31,6 +32,7 @@ const SELECTED_ITEM_SELECTORS = [
   '[data-lsp-part="calendar-toggle"] > button[data-selected]',
   '[data-lsp-part="date-field-calendar-toggle"] > button[data-selected]',
   '[data-lsp-part="wheel-calendar-toggle"] > button[data-selected]',
+  '[data-lsp-part="leap-month-choice"] button[data-selected]',
   '[data-lsp-part="calendar-month-grid"] [data-selected]',
   '[data-lsp-part="calendar-year-grid"] [data-selected]',
   '[data-lsp-part="time-option"][data-selected]',
@@ -221,6 +223,22 @@ describe('mono.css calendar', () => {
         .flatMap((rule) => rule.selectors);
 
       expect(ENTRY_TOGGLE_BUTTONS.filter((button) => !enlargedSelectors.includes(button))).toEqual([]);
+    });
+  });
+
+  describe('leap month choice', () => {
+    it('gives the buttons a 44px target and holds that room in a sheet while nothing is asked', async () => {
+      const rules = parseLeafRules(await readMonoCss());
+      const declarationsOf = (selector: string): string =>
+        rules
+          .filter((rule) => rule.selectors.includes(selector))
+          .map((rule) => rule.declarations)
+          .join(';');
+
+      expect(declarationsOf(LEAP_MONTH_CHOICE_BUTTON)).toMatch(/min-block-size:\s*44px/);
+      expect(declarationsOf('[data-lsp-part="sheet"] [data-lsp-part="leap-month-choice"]')).toMatch(
+        /min-block-size:\s*calc\(1\.5em \+ 6px \+ 44px\)/,
+      );
     });
   });
 

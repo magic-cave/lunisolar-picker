@@ -9,6 +9,7 @@ import {
   DatePicker,
   DateRangePicker,
   DateTimePicker,
+  LeapMonthChoice,
   MonthPicker,
   TimePicker,
   WheelDatePicker,
@@ -105,6 +106,24 @@ const SUBJECTS: readonly Subject[] = [
         defaultOpen
         defaultValue="1990-06-23[u-ca=dangi]"
         hint={<CounterpartDate />}
+      />
+    ),
+    stageStyle: { inset: 0, position: 'fixed' },
+  },
+  {
+    name: 'wheel-date-picker-leap-month-sheet',
+    hasPopover: true,
+    element: (
+      <WheelDatePicker
+        presentation="sheet"
+        defaultOpen
+        defaultValue="1990-05-24[u-ca=dangi]"
+        hint={
+          <>
+            <CounterpartDate />
+            <LeapMonthChoice />
+          </>
+        }
       />
     ),
     stageStyle: { inset: 0, position: 'fixed' },

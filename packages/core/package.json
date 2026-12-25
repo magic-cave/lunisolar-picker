@@ -39,6 +39,11 @@
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
     },
+    "./guidance": {
+      "@lunisolar-picker/source": "./src/guidance/index.ts",
+      "types": "./dist/guidance.d.ts",
+      "default": "./dist/guidance.js"
+    },
     "./locales/ko": {
       "@lunisolar-picker/source": "./src/locales/ko.ts",
       "types": "./dist/locales/ko.d.ts",

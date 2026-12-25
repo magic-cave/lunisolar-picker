@@ -3,6 +3,7 @@ import { defineConfig } from 'tsdown';
 export default defineConfig({
   entry: {
     index: 'src/index.ts',
+    guidance: 'src/guidance/index.ts',
     'locales/ko': 'src/locales/ko.ts',
     'locales/en': 'src/locales/en.ts',
     'locales/ja': 'src/locales/ja.ts',
