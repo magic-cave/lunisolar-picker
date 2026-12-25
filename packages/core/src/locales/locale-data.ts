@@ -45,6 +45,8 @@ export interface LocaleLabels {
 export interface LocaleData {
   readonly calendarNames: Readonly<Record<CalendarId, string>>;
   readonly field: {
+    // Goal: 붙여넣은 글에서 '(음)'·'음)'처럼 닫는 괄호와 함께 쓰는 짧은 역법 표시(글자만). 이런 관례가 없는 언어는 비워 둠
+    readonly calendarMarks?: Readonly<Record<CalendarId, string>> | undefined;
     readonly leapMonthPrefix: string;
     readonly order: readonly DateSegmentKind[];
     readonly placeholder: Readonly<Record<DateSegmentKind | TimeSegmentKind, string>>;

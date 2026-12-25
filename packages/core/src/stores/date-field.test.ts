@@ -2,8 +2,10 @@ import { type CalendarSystem, epochDayFromCivil, gregory } from '@lunisolar-pick
 import { dangi } from '@lunisolar-picker/calendar/dangi';
 import { describe, expect, it } from 'vitest';
 import { resolveConstraints } from '../constraints/resolve-constraints';
+import type { PickerContext } from '../context';
 import { en } from '../locales/en';
 import { ja } from '../locales/ja';
+import { ko } from '../locales/ko';
 import { createTestContext } from '../testing/create-test-context';
 import { reduceEvents } from '../testing/reduce-events';
 import {
@@ -307,6 +309,150 @@ describe('date field', () => {
         );
 
         expect(edited.isLeapMonth).toBe(true);
+      });
+    });
+
+    describe('calendar written in the text', () => {
+      const pasteInto = (
+        text: string,
+        entryCalendarId: 'dangi' | 'gregory',
+        overrides: Partial<PickerContext> = {},
+      ) => {
+        const context = createTestContext({ calendars: [gregory, dangi], ...overrides });
+        const empty = createDateFieldState(context, { selected: null, entryCalendarId });
+        const state = dateFieldReducer(empty, { type: 'text.paste', text }, context);
+        return { context, result: dateFieldResult(state, context), state };
+      };
+      const LUNAR_MAY_5 = epochDayFromCivil(1990, 5, 28);
+      const LUNAR_LEAP_MAY_1 = epochDayFromCivil(1990, 6, 23);
+
+      it.each([
+        ['the Korean name before the date', ko, '음력 1990. 5. 5', LUNAR_MAY_5],
+        ['the Korean name after the date', ko, '1990. 5. 5 (음력)', LUNAR_MAY_5],
+        ['the Korean name with eight digits', ko, '음력 19900505', LUNAR_MAY_5],
+        ['the Korean name with a leap month', ko, '음력 1990년 윤5월 1일', LUNAR_LEAP_MAY_1],
+        ['the short Korean mark after the date', ko, '1990.5.5(음)', LUNAR_MAY_5],
+        ['the short Korean mark after a day unit', ko, '1990년 5월 5일 (음)', LUNAR_MAY_5],
+        ['the short Korean mark before the date', ko, '(음)1990.5.5', LUNAR_MAY_5],
+        ['the short Korean mark without an opening bracket', ko, '음) 1990.5.5', LUNAR_MAY_5],
+        ['the English name', en, 'Lunar 5/5/1990', LUNAR_MAY_5],
+        ['the English name in lower case', en, 'lunar 5/5/1990', LUNAR_MAY_5],
+        ['the Japanese name', ja, '旧暦1990/5/5', LUNAR_MAY_5],
+        ['a saved lunar value', ko, ' 1990-06-23[u-ca=dangi]\n', LUNAR_LEAP_MAY_1],
+      ])('moves a solar field to lunar for %s', (_, locale, text, epochDay) => {
+        const { result, state } = pasteInto(text, 'gregory', { locale });
+
+        expect(state.entryCalendarId).toBe('dangi');
+        expect(result).toEqual({ epochDay, validity: { isValid: true, reasons: [] } });
+      });
+
+      it.each(['양력 1990-05-05', '1990.5.5(양)', '양) 1990.5.5'])('moves a lunar field to solar for %s', (text) => {
+        const { result, state } = pasteInto(text, 'dangi');
+
+        expect(state.entryCalendarId).toBe('gregory');
+        expect(result.epochDay).toBe(epochDayFromCivil(1990, 5, 5));
+      });
+
+      it('reads a saved lunar value in a lunar field as the day it stores', () => {
+        const { result, state } = pasteInto('1990-06-23[u-ca=dangi]', 'dangi');
+
+        expect(state.segments.map((segment) => segment.value)).toEqual([1990, 5, 1]);
+        expect(state.isLeapMonth).toBe(true);
+        expect(result.epochDay).toBe(LUNAR_LEAP_MAY_1);
+      });
+
+      it.each([
+        '1990-05-05',
+        '음성 1990.5.5',
+        '(마음) 1990.5.5',
+        '1990.5.5 (양호)',
+        '김양 1990.5.5',
+        '양력/음력 1990.5.5',
+      ])('keeps the calendar of the field for %s', (text) => {
+        const solar = pasteInto(text, 'gregory');
+        const lunar = pasteInto(text, 'dangi');
+
+        expect([solar.state.entryCalendarId, solar.result.epochDay]).toEqual([
+          'gregory',
+          epochDayFromCivil(1990, 5, 5),
+        ]);
+        expect([lunar.state.entryCalendarId, lunar.result.epochDay]).toEqual(['dangi', LUNAR_MAY_5]);
+      });
+
+      it('does not take an empty calendar name of a custom locale as written in every text', () => {
+        const locale = { ...ko, calendarNames: { gregory: '양력', dangi: '' } };
+
+        expect(pasteInto('1990.5.5', 'gregory', { locale }).state.entryCalendarId).toBe('gregory');
+      });
+
+      it.each([
+        ['a calendar that is not enabled', '음력 1990. 5. 5', [gregory], [1990, 5, 5]],
+        ['a saved value of a calendar that is not enabled', '1990-06-23[u-ca=dangi]', [gregory], [1990, 6, 23]],
+        ['a saved value outside the calendar', '1900-01-10[u-ca=dangi]', [gregory, dangi], [1900, 1, 10]],
+        [
+          'a solar date with a calendar mark this library never saves',
+          '1990-05-05[u-ca=gregory]',
+          [gregory],
+          [1990, 5, 5],
+        ],
+        ['a saved value among other words', '생일 1990-06-23[u-ca=dangi]', [gregory, dangi], [1990, 6, 23]],
+      ])('keeps the numbers of %s and reports them as invalid', (_, text, calendars, values) => {
+        const { result, state } = pasteInto(text, 'gregory', { calendars });
+
+        expect(state.entryCalendarId).toBe('gregory');
+        expect(state.segments.map((segment) => segment.value)).toEqual(values);
+        expect(result).toEqual({ epochDay: null, validity: { isValid: false, reasons: ['invalid-date'] } });
+      });
+
+      describe('after pasting a calendar that is not enabled', () => {
+        const { context, state: pasted } = pasteInto('음력 1990. 5. 5', 'gregory', { calendars: [gregory] });
+        const MAY_5 = epochDayFromCivil(1990, 5, 5);
+
+        it('reads the numbers again once the month is edited', () => {
+          const retyped = reduceEvents(
+            dateFieldReducer,
+            pasted,
+            [
+              { type: 'segment.focus', index: 1 },
+              { type: 'digit.type', digit: 0 },
+              { type: 'digit.type', digit: 5 },
+            ],
+            context,
+          );
+
+          expect(dateFieldResult(retyped, context)).toEqual({
+            epochDay: MAY_5,
+            validity: { isValid: true, reasons: [] },
+          });
+        });
+
+        it('stays invalid while only the day is edited', () => {
+          const edited = reduceEvents(
+            dateFieldReducer,
+            pasted,
+            [
+              { type: 'segment.focus', index: 2 },
+              { type: 'digit.type', digit: 6 },
+            ],
+            context,
+          );
+
+          expect(dateFieldResult(edited, context).validity.reasons).toEqual(['invalid-date']);
+        });
+
+        it.each<[string, DateFieldEvent]>([
+          ['a readable text is pasted', { type: 'text.paste', text: '1990. 5. 5' }],
+          [
+            'the parent sets the day of the same numbers',
+            {
+              type: 'value.sync',
+              selected: { epochDay: MAY_5, calendarId: 'gregory' },
+              entryCalendarId: 'gregory',
+            },
+          ],
+        ])('becomes valid when %s', (_, event) => {
+          expect(dateFieldResult(dateFieldReducer(pasted, event, context), context).epochDay).toBe(MAY_5);
+        });
       });
     });
 

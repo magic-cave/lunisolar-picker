@@ -7,6 +7,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
 import { clickToFocus } from '../testing/click-to-focus';
+import { dispatchPaste } from '../testing/dispatch-paste';
 import { expectNoAxeViolations } from '../testing/expect-accessible';
 import { focusDirectly } from '../testing/focus-directly';
 import { focusOnce } from '../testing/focus-once';
@@ -1011,6 +1012,26 @@ describe('DateRangePicker', () => {
       expect(new FormData(form).get(START_NAME)).toBe('2026-10-13');
       expect(form.checkValidity()).toBe(true);
     });
+  });
+
+  it.each([
+    ['rangeStart', { start: '2026-10-11[u-ca=dangi]', end: '2026-10-17[u-ca=dangi]' }],
+    ['rangeEnd', { start: '2026-10-11[u-ca=dangi]', end: '2026-10-13[u-ca=dangi]' }],
+  ] as const)('moves both ends to the calendar written in a text pasted into %s', async (side, expectedRange) => {
+    const onValueChange = vi.fn();
+    const screen = await render(
+      <KoreanProvider hasLunar>
+        <DateRangePicker presentation="popover" defaultValue={RANGE} onValueChange={onValueChange} />
+      </KoreanProvider>,
+    );
+    const year = screen.getByRole('group', { name: ko.labels[side] }).getByRole('spinbutton', { name: ko.labels.year });
+
+    dispatchPaste(year.element(), '음력 2026. 9. 1');
+
+    await expect.poll(() => onValueChange.mock.calls).toEqual([[expectedRange, VALID_DETAILS]]);
+    for (const name of [ko.labels.rangeStart, ko.labels.rangeEnd]) {
+      await expect.element(screen.getByRole('group', { name })).toHaveAttribute('data-calendar', 'dangi');
+    }
   });
 
   it('has no axe violations while open', async () => {

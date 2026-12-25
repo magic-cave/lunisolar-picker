@@ -6,6 +6,7 @@ import { createRef, type ReactElement, useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
+import { dispatchPaste } from '../testing/dispatch-paste';
 import { expectNoAxeViolations } from '../testing/expect-accessible';
 import { focusDirectly } from '../testing/focus-directly';
 import { focusOnce } from '../testing/focus-once';
@@ -55,6 +56,15 @@ describe('DateTimePicker', () => {
 
       await expect.poll(() => onValueChange.mock.calls).toEqual([[VALUE, VALID]]);
       expect(hiddenInputNamed(FIELD_NAME).value).toBe(VALUE);
+    });
+
+    it('reads the calendar written in a date pasted into the field and keeps the time', async () => {
+      const onValueChange = vi.fn();
+      const screen = await renderPicker({ calendars: [dangi], defaultValue: VALUE, onValueChange });
+
+      dispatchPaste(segmentOf(screen, 'year').element(), '음력 1990. 5. 5');
+
+      await expect.poll(() => onValueChange.mock.calls).toEqual([['1990-05-28T14:30[u-ca=dangi]', VALID]]);
     });
 
     it('opens a named dialog with calendar focus and a tabbable time list', async () => {

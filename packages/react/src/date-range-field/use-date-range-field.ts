@@ -24,6 +24,7 @@ import { type FocusEvent, type HTMLAttributes, useCallback, useLayoutEffect, use
 import { type DataAttributeProps, partAttributes } from '../contract/data-attributes';
 import {
   type DateFieldCore,
+  type DateFieldStore,
   selectedDayOf,
   useDateFieldSegments,
   useDateFieldStore,
@@ -119,12 +120,19 @@ export const useDateRangeField = (props: UseDateRangeFieldProps): DateRangeField
     ...storeOptions,
     controlledSelected: selectedDayOf(controlled.value?.start ?? null),
     initialSelected: selectedDayOf(initialValue?.start ?? null),
+    onPasteCalendar: (calendarId) => followPastedCalendar(endStore, calendarId),
   });
   const endStore = useDateFieldStore({
     ...storeOptions,
     controlledSelected: selectedDayOf(controlled.value?.end ?? null),
     initialSelected: selectedDayOf(initialValue?.end ?? null),
+    onPasteCalendar: (calendarId) => followPastedCalendar(startStore, calendarId),
   });
+  // Constraint: 양 끝의 역법은 늘 같아야 하므로 한쪽에 붙여넣어 바뀐 역법을 다른 쪽도 따름. 이미 친 날은 같은 날로 다시 적음
+  const followPastedCalendar = (otherStore: DateFieldStore, calendarId: CalendarId): void => {
+    otherStore.send({ type: 'calendar.set', calendarId });
+    props.onEntryCalendarChange?.(calendarId);
+  };
   const isOpenEndAllowed = props.isOpenEndAllowed === true;
 
   // Goal: store가 담고 있는 범위(시작일만 있어도 끝 null로 둠). 열린 끝 허용 여부와 무관하게 비교해야 반쪽 제어 값이 마운트에서 알림을 내지 않음

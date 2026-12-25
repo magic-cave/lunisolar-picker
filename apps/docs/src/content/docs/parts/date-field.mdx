@@ -23,7 +23,7 @@ Without children, `DateField.Root` renders the segments, separators, leap-month 
 <DateField.Root aria-label="Birth date" value={value} onValueChange={(next) => setValue(next)} name="birthDate" />;
 ```
 
-Each segment is a `role="spinbutton"` element with the numeric keypad. Typing fills the segment and moves on when it is full or when you type `.`, `-` or `/`. Backspace clears a segment. Pasting `2026-10-14` or `2026.10.14` fills all segments.
+Each segment is a `role="spinbutton"` element with the numeric keypad. Typing fills the segment and moves on when it is full or when you type `.`, `-` or `/`. Backspace clears a segment. Pasting `2026-10-14` or `2026.10.14` fills all segments. If the pasted text names a calendar, the field [switches to it](../../guides/lunar-calendar/#pasting-a-date-that-names-its-calendar) and calls `onEntryCalendarChange` (since 0.5.0).
 
 The field never changes what you typed. If the date does not exist, for example 30 February or a leap month the year does not have, the field shows `data-invalid` and `validity.reasons` contains `'invalid-date'`. An unfinished field reports `'incomplete'`.
 

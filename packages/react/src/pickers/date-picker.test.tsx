@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
 import { clickToFocus } from '../testing/click-to-focus';
+import { dispatchPaste } from '../testing/dispatch-paste';
 import { calendarButtonIn, calendarButtonsIn, pressedCalendarIn } from '../testing/entry-calendar-button';
 import { expectNoAxeViolations } from '../testing/expect-accessible';
 import { focusDirectly } from '../testing/focus-directly';
@@ -1020,6 +1021,20 @@ describe('DatePicker', () => {
       await settleEffects();
       expect(onValueChange).toHaveBeenCalledTimes(1);
       expect(hiddenInputNamed(FIELD_NAME).value).toBe('1990-05-28[u-ca=dangi]');
+    });
+
+    it('moves the field and the grid to the calendar written in a pasted text', async () => {
+      const onDisplayCalendarChange = vi.fn();
+      const onValueChange = vi.fn();
+      const screen = await renderLunarPicker({ onDisplayCalendarChange, onValueChange });
+
+      dispatchPaste(screen.getByRole('spinbutton', { name: ko.labels.year }).element(), '음력 1990. 5. 5');
+
+      await expect.poll(() => onValueChange.mock.calls).toEqual([['1990-05-28[u-ca=dangi]', VALID_DETAILS]]);
+      expect(pressedCalendarIn(FIELD_TOGGLE)).toBe(LUNAR_NAME);
+      expect(onDisplayCalendarChange.mock.calls).toEqual([['dangi']]);
+      await screen.getByRole('button', { name: ko.labels.chooseDate }).click();
+      await expect.poll(() => pressedCalendarIn(GRID_TOGGLE)).toBe(LUNAR_NAME);
     });
 
     it('takes a value the app supplies in the other calendar as it is while keeping numbers', async () => {

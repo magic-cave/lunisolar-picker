@@ -126,6 +126,7 @@ export const useDateTimeField = (props: UseDateTimeFieldProps): DateTimeFieldApi
     initialEntryCalendarId: props.entryCalendar ?? props.defaultEntryCalendar ?? gregory.id,
     initialSelected: selectedDayOf(initialParts?.date ?? null),
     isControlled: controlled.isControlled,
+    onPasteCalendar: props.onEntryCalendarChange,
     requestedEntryCalendarId: props.entryCalendar,
     settings,
   });

@@ -108,6 +108,24 @@ With `'keep-numbers'` a wheel also moves to the nearest day it can show when the
 
 `DateField.Root`, `useDateField` and `useWheelDate` take the same option. _Added in 0.5.0._
 
+## Pasting a date that names its calendar
+
+A birthday copied from a message or a spreadsheet often says which calendar it is in. A date field reads that and switches to the calendar:
+
+| Pasted text | Result |
+|---|---|
+| `음력 1990. 5. 5`, `1990.5.5(음)` in `ko` | Lunar 5 May 1990, `'1990-05-28[u-ca=dangi]'` |
+| `Lunar 5/5/1990` in `en`, `旧暦1990/5/5` in `ja` | The same day |
+| `양력 1990-05-05` in `ko` | Solar 5 May 1990, `'1990-05-05'` |
+| `1990-06-23[u-ca=dangi]`, a saved value | Lunar 1 May 1990 in the leap month, the day it stores |
+| `1990-05-05`, no calendar named | Read in the calendar the field already uses |
+
+The names come from `calendarNames` of the current locale. Korean also has the short marks `(음)` and `(양)`; a custom locale can set its own in `field.calendarMarks`. When both calendars are named, the field keeps its calendar.
+
+A calendar you have not enabled, or a saved value the calendar cannot write, is never read as a solar date. The numbers stay in the field, which reports `'invalid-date'` until the month is typed again.
+
+`onEntryCalendarChange` is called when a paste changes the calendar. In a range, both ends switch. _Added in 0.5.0._
+
 ## Leap months and 30th days
 
 - A lunar year has 12 or 13 months. Leap months appear in the month lists only in the years that have them.

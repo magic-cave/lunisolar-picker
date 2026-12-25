@@ -79,6 +79,8 @@ export type DateFieldStoreOptions = {
   readonly initialSelected: SelectedDay | null;
   // Constraint: 제어 중인 필드는 역법이 빠져도 값을 다시 적지 않고 비움. 콜백은 사용자 행동만 알리므로 부모가 만든 변화에서 onValueChange를 내지 않음
   readonly isControlled: boolean;
+  // Goal: 붙여넣은 글에 적힌 역법으로 칸의 역법이 바뀐 것을 알림. 사용자가 한 일이라 소유한 필드가 onEntryCalendarChange로 이음
+  readonly onPasteCalendar?: ((calendarId: CalendarId) => void) | undefined;
   // Goal: 앱이 제어하는 entryCalendar. 마운트 뒤 바뀔 때만 store로 밀어 넣음
   readonly requestedEntryCalendarId: CalendarId | undefined;
   readonly settings: PickerSettings;
@@ -194,11 +196,11 @@ export const useDateFieldSegments = (store: DateFieldStore, options: DateFieldSe
 };
 
 export const useDateFieldStore = (options: DateFieldStoreOptions): DateFieldStore => {
-  const { calendarSwitch, settings, constraints, requestedEntryCalendarId } = options;
+  const { calendarSwitch, settings, constraints, onPasteCalendar, requestedEntryCalendarId } = options;
   const context = usePickerContext(settings, { constraints, commitMode: 'immediate', numberOfMonths: 1 });
   const previousEntryCalendarRef = useRef<CalendarSystem>(gregory);
   // Constraint: 로케일(칸 순서)이나 역법 구성이 바뀌면 이전 상태로 store를 다시 만듦. 역법 구성이 바뀐 렌더 안에서 바로 고쳐야 빠진 역법을 찾다가 렌더가 던지지 않음
-  const { state, send } = useStoreInstance(
+  const { getSnapshot, state, send } = useStoreInstance(
     (previous: DateFieldState | undefined) =>
       previous === undefined
         ? createDateFieldState(context, {
@@ -238,7 +240,13 @@ export const useDateFieldStore = (options: DateFieldStoreOptions): DateFieldStor
     previousEntryCalendarRef.current = entryCalendar;
   });
   const result = useMemo(() => dateFieldResult(state, context), [state, context]);
-  return { context, entryCalendar, result, send, state };
+  const sendAndReportCalendar = (event: DateFieldEvent): void => {
+    const previousId = getSnapshot().entryCalendarId;
+    send(event);
+    const { entryCalendarId } = getSnapshot();
+    if (event.type === 'text.paste' && entryCalendarId !== previousId) onPasteCalendar?.(entryCalendarId);
+  };
+  return { context, entryCalendar, result, send: sendAndReportCalendar, state };
 };
 
 const describeDateSegment = ({

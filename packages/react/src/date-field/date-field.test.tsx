@@ -7,6 +7,7 @@ import { userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
 import * as DateRangeField from '../date-range-field/parts';
 import { clickToFocus } from '../testing/click-to-focus';
+import { dispatchPaste } from '../testing/dispatch-paste';
 import { calendarButtonIn, calendarButtonsIn, pressedCalendarIn } from '../testing/entry-calendar-button';
 import { expectNoAxeViolations } from '../testing/expect-accessible';
 import { renderWithHydration } from '../testing/expect-hydration';
@@ -30,12 +31,6 @@ const CalendarSwitchingField = (props: UseDateFieldProps) => {
       </button>
     </DateFieldContext>
   );
-};
-
-const dispatchPaste = (element: Element, text: string): void => {
-  const event = new Event('paste', { bubbles: true, cancelable: true });
-  Object.defineProperty(event, 'clipboardData', { value: { getData: () => text } });
-  element.dispatchEvent(event);
 };
 
 type ControlledHandlers = {
@@ -335,6 +330,54 @@ describe('DateField', () => {
       await expect.element(screen.getByRole('group')).toHaveAttribute('data-calendar', 'dangi');
       expect(onEntryCalendarChange).toHaveBeenCalledWith('dangi');
       await expect.poll(() => onValueChange.mock.calls.at(-1)?.[0]).toBe('1990-06-23[u-ca=dangi]');
+    });
+  });
+
+  describe('calendar written in a pasted text', () => {
+    const pasteInto = async (props: DateField.RootProps, text: string) => {
+      const onEntryCalendarChange = vi.fn();
+      const onValueChange = vi.fn();
+      const screen = await render(
+        <DateField.Root aria-label="생년월일" locale={ko} {...{ onEntryCalendarChange, onValueChange }} {...props} />,
+      );
+      dispatchPaste(screen.getByRole('spinbutton', { name: ko.labels.year }).element(), text);
+      await settleEffects();
+      return { onEntryCalendarChange, onValueChange, screen };
+    };
+
+    it('reports the new calendar once, also while the parent keeps a controlled entryCalendar', async () => {
+      const { onEntryCalendarChange, onValueChange } = await pasteInto(
+        { calendars: [dangi], entryCalendar: 'gregory' },
+        '음력 1990. 5. 5',
+      );
+
+      expect(onEntryCalendarChange.mock.calls).toEqual([['dangi']]);
+      expect(onValueChange.mock.calls.map(([value]) => value)).toEqual(['1990-05-28[u-ca=dangi]']);
+    });
+
+    it('does not report a calendar the field already uses', async () => {
+      const { onEntryCalendarChange, onValueChange } = await pasteInto(
+        { calendars: [dangi], defaultEntryCalendar: 'dangi' },
+        '1990-06-23[u-ca=dangi]',
+      );
+
+      expect(onEntryCalendarChange).not.toHaveBeenCalled();
+      expect(onValueChange.mock.calls.map(([value]) => value)).toEqual(['1990-06-23[u-ca=dangi]']);
+    });
+
+    it('shows the numbers of a calendar that is not enabled as invalid until the month is retyped', async () => {
+      const { onEntryCalendarChange, onValueChange, screen } = await pasteInto({}, '음력 1990. 5. 5');
+
+      await expect.element(screen.getByRole('group')).toHaveAttribute('data-invalid');
+      await expect.element(screen.getByRole('spinbutton', { name: ko.labels.month })).toHaveTextContent('05');
+      expect(onEntryCalendarChange).not.toHaveBeenCalled();
+      expect(onValueChange).not.toHaveBeenCalled();
+
+      await clickToFocus(screen.getByRole('spinbutton', { name: ko.labels.month }));
+      await userEvent.keyboard('05');
+
+      await expect.poll(() => onValueChange.mock.calls.at(-1)?.[0]).toBe('1990-05-05');
+      await expect.element(screen.getByRole('group')).not.toHaveAttribute('data-invalid');
     });
   });
 

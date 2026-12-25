@@ -21,6 +21,7 @@ export const ko: LocaleData = /* @__PURE__ */ defineLocale({
     long: WEEKDAYS_LONG,
   },
   field: {
+    calendarMarks: { gregory: '양', dangi: '음' },
     order: ['year', 'month', 'day'],
     separator: '. ',
     leapMonthPrefix: LEAP_MONTH_PREFIX,

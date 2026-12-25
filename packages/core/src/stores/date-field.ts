@@ -4,6 +4,7 @@ import {
   type DateFields,
   type EpochDay,
   type MonthCode,
+  parseDate,
   parseMonthCode,
   toMonthCode,
 } from '@lunisolar-picker/calendar';
@@ -72,6 +73,8 @@ type DateFieldScope = {
 };
 
 export interface DateFieldState extends SegmentGroup<DateSegmentKind> {
+  // Goal: 붙여넣은 글에 적힌 역법으로 읽을 수 없으면 칸의 역법으로 읽은 다른 날을 내지 않음. 월 칸을 고치면 풀림
+  readonly isCalendarUnreadable: boolean;
   readonly isLeapMonth: boolean;
   readonly entryCalendarId: CalendarId;
 }
@@ -99,7 +102,7 @@ type PastedDateInput = {
   readonly text: string;
 };
 
-type StaleLeapFlagInput = {
+type StalePasteFlagsInput = {
   readonly edited: DateFieldState;
   readonly event: DateFieldEvent;
   readonly scope: DateFieldScope;
@@ -125,6 +128,7 @@ export const createDateFieldState = (context: PickerContext, initial: DateFieldI
       createSegment(kind, SEGMENT_LIMITS[kind], parts?.values[kind] ?? null),
     ),
     focusedIndex: null,
+    isCalendarUnreadable: false,
     isLeapMonth: parts?.isLeapMonth ?? false,
     entryCalendarId: calendarId,
   };
@@ -142,9 +146,9 @@ export const dateFieldReducer: Reducer<DateFieldState, DateFieldEvent, PickerCon
     case 'value.sync':
       return syncValue(scope, event);
     case 'segment.step':
-      return clearStaleLeapFlag({ edited: stepDateSegment(scope, event.amount), event, scope });
+      return clearStalePasteFlags({ edited: stepDateSegment(scope, event.amount), event, scope });
     default:
-      return clearStaleLeapFlag({
+      return clearStalePasteFlags({
         edited: reduceSegmentEvent<DateSegmentKind, DateFieldState>(state, event, (kind) => todayPart(scope, kind)),
         event,
         scope,
@@ -157,7 +161,7 @@ export const dateFieldResult = (state: DateFieldState, context: PickerContext): 
   if (values.every((value) => value === null)) return { epochDay: null, validity: VALID };
   if (values.some((value) => value === null)) return { epochDay: null, validity: invalidBecause(['incomplete']) };
   const parts = partsFromSegments(state.segments);
-  if (!isMonthNumber(parts.month) || parts.year < 1 || parts.day < 1) {
+  if (state.isCalendarUnreadable || !isMonthNumber(parts.month) || parts.year < 1 || parts.day < 1) {
     return { epochDay: null, validity: invalidBecause(['invalid-date']) };
   }
   const calendar = findCalendar(context.calendars, state.entryCalendarId);
@@ -183,15 +187,14 @@ export const hasLeapMonths = (calendar: CalendarSystem): boolean => {
   return hasLeap;
 };
 
-// Goal: 윤달이 없는 역법에서 붙여넣기로 남은 윤달 표시는 월 칸을 고치면 풀림. 토글이 막혀 있어도 유효한 날짜로 돌아올 수 있게 함
-const clearStaleLeapFlag = ({ edited, event, scope }: StaleLeapFlagInput): DateFieldState => {
+// Goal: 붙여넣기로 남은 읽을 수 없는 역법 표시와, 윤달이 없는 역법의 윤달 표시는 월 칸을 고치면 풀림. 토글이 막혀 있어도 유효한 날짜로 돌아올 수 있게 함
+const clearStalePasteFlags = ({ edited, event, scope }: StalePasteFlagsInput): DateFieldState => {
   const focused = focusedSegmentOf(scope.state);
   const isStale =
-    edited.isLeapMonth &&
     focused?.kind === 'month' &&
     MONTH_EDIT_EVENT_TYPES.has(event.type) &&
-    !hasLeapMonths(entryCalendarOf(scope));
-  return isStale ? { ...edited, isLeapMonth: false } : edited;
+    (edited.isCalendarUnreadable || (edited.isLeapMonth && !hasLeapMonths(entryCalendarOf(scope))));
+  return isStale ? { ...edited, isCalendarUnreadable: false, isLeapMonth: false } : edited;
 };
 
 const focusedSegmentOf = (state: DateFieldState): Segment<DateSegmentKind> | undefined =>
@@ -210,15 +213,37 @@ const representablePartsOf = (calendar: CalendarSystem, epochDay: EpochDay): Dat
   return fields.isOk ? partsOfFields(fields.value) : null;
 };
 
+// Goal: 글에 역법이 적혀 있으면 칸의 역법도 그 역법이 됨. 적힌 역법으로 읽을 수 없으면 숫자만 채우고 invalid-date로 알림
 const pasteDate = ({ context, state }: DateFieldScope, text: string): DateFieldState => {
-  const pasted = readPastedDate({ calendars: context.calendars, locale: context.locale, text });
+  const { calendars, locale } = context;
+  // Constraint: 저장 값의 앞부분은 늘 양력 날짜라 적힌 역법의 필드로 옮겨 채움. 표기가 없는 글은 사람이 음력으로도 적으므로 저장 값으로 보지 않음
+  const saved = text.includes('[u-ca=') ? parseDate(text.trim(), { calendars }) : null;
+  const pasted = saved?.isOk ? partsOfFields(saved.value) : readPastedDate({ calendars, locale, text });
   if (pasted === null) return state;
+  const calendarId = saved?.isOk ? saved.value.calendar : (writtenCalendarIdOf(text, locale) ?? state.entryCalendarId);
+  const isReadable = saved?.isOk !== false && calendars.some((calendar) => calendar.id === calendarId);
   return {
     ...state,
+    entryCalendarId: isReadable ? calendarId : state.entryCalendarId,
+    isCalendarUnreadable: !isReadable,
     isLeapMonth: pasted.isLeapMonth,
     segments: state.segments.map((segment) => withSegmentValue(segment, pasted.values[segment.kind])),
   };
 };
+
+// Constraint: 두 역법이 함께 적힌 글(양력/음력)은 어느 쪽인지 알 수 없어 표시가 없는 글로 봄
+const writtenCalendarIdOf = (text: string, { calendarNames, field }: LocaleData): CalendarId | undefined => {
+  // as: Object.keys는 string[]을 돌려주지만 calendarNames의 키는 CalendarId로 정해져 있음
+  const writtenIds = (Object.keys(calendarNames) as CalendarId[]).filter((calendarId) => {
+    const name = calendarNames[calendarId].toLowerCase();
+    const mark = field.calendarMarks?.[calendarId];
+    return (name && text.toLowerCase().includes(name)) || (mark && closedMarkPattern(mark).test(text));
+  });
+  return writtenIds.length > 1 ? undefined : writtenIds[0];
+};
+
+// Goal: '(음)'과 '음)'만 역법 표시로 읽고, '(마음)'처럼 다른 낱말의 끝 글자는 읽지 않음
+const closedMarkPattern = (mark: string): RegExp => new RegExp(`(^|\\P{L})${mark}\\)`, 'u');
 
 // Goal: 붙여넣기는 숫자 덩어리만 추림. 한 덩어리면 로케일 칸 순서의 자릿수대로 자르고, 세 덩어리면 첫 덩어리가 네 자리일 때 연-월-일(ISO), 아니면 로케일 순서 (Review Focus 4)
 const readPastedDate = ({ calendars, locale, text }: PastedDateInput): DatePartsOfDay | null => {
@@ -296,6 +321,7 @@ const syncValue = ({ context, state }: DateFieldScope, initial: DateFieldInitial
   const isUnchanged =
     synced.entryCalendarId === state.entryCalendarId &&
     synced.isLeapMonth === state.isLeapMonth &&
+    synced.isCalendarUnreadable === state.isCalendarUnreadable &&
     synced.segments.every((segment, index) => segment.value === state.segments[index]?.value);
   return isUnchanged ? state : { ...synced, focusedIndex: state.focusedIndex };
 };

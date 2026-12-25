@@ -50,6 +50,7 @@ export const useDateField = (props: UseDateFieldProps): DateFieldApi => {
     controlledSelected: selectedDayOf(controlled.value),
     initialSelected: selectedDayOf(initialValue),
     initialEntryCalendarId: props.entryCalendar ?? props.defaultEntryCalendar ?? gregory.id,
+    onPasteCalendar: props.onEntryCalendarChange,
     requestedEntryCalendarId: props.entryCalendar,
     separator: props.separator,
     isDisabled: props.disabled === true,
