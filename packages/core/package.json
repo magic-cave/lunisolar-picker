@@ -1,6 +1,6 @@
 {
   "name": "@lunisolar-picker/core",
-  "version": "0.4.1",
+  "version": "0.5.0",
   "description": "Framework-agnostic state, constraints, month grids and gestures for lunisolar-picker",
   "keywords": [
     "datepicker",
