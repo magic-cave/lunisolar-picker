@@ -473,6 +473,7 @@ const WheelHint = ({ hint, validity, value, wheel }: WheelHintProps): ReactEleme
         validity,
         validityOf: hint.validityOf,
         value,
+        wheel,
       }}
     >
       {hint.content}

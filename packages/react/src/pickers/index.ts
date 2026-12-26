@@ -1,5 +1,7 @@
 export type { CounterpartDateProps } from './counterpart-date';
 export { CounterpartDate } from './counterpart-date';
+export type { DateGuidanceProps } from './date-guidance';
+export { DateGuidance } from './date-guidance';
 export type { DatePickerProps, PickerOpenProps } from './date-picker';
 export { DatePicker } from './date-picker';
 export type { DateRangePickerProps } from './date-range-picker';

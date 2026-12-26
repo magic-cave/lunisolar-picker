@@ -80,6 +80,7 @@ export const PART_NAMES = [
   'picker-hint',
   'counterpart-date',
   'leap-month-choice',
+  'date-guidance',
 ] as const;
 
 export type DataAttribute = (typeof DATA_ATTRIBUTES)[number];

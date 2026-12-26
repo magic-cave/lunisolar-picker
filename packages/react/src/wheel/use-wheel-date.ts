@@ -88,6 +88,8 @@ export interface UseWheelDateProps extends SharedPickerProps, Omit<DateConstrain
 export interface WheelDateApi {
   readonly context: PickerContext;
   readonly fields: DateFields;
+  // Goal: 사용자가 고른 월·일을 보이는 해에 적은 것. 그해에 없는 윤달·30일이라 휠이 옮겼으면 fields와 다름
+  readonly intendedFields: DateFields;
   readonly columns: WheelDateColumns;
   readonly value: DateString | null;
   readonly validity: Validity;
@@ -268,6 +270,7 @@ export const useWheelDate = (props: UseWheelDateProps): WheelDateApi => {
   return {
     context,
     fields,
+    intendedFields: { ...intended, year },
     columns,
     value,
     validity,

@@ -5,6 +5,7 @@ const APP_OVERRIDABLE_PROPERTIES = new Set(['background', 'background-color', 'b
 const CALENDAR_PART_PATTERN = /\[data-lsp-part="calendar[a-z-]*"\]/;
 const DIMMING_DECLARATION_PATTERN = /(^|[;\s])(opacity|filter)\s*:/;
 const DISABLED_CALENDAR_SCOPE = '[data-lsp-part="calendar"][data-disabled] ';
+const DATE_GUIDANCE_BUTTON = '[data-lsp-part="date-guidance"] button';
 const ENTRY_TOGGLE_BUTTONS = [
   '[data-lsp-part="date-field-calendar-toggle"] > button',
   '[data-lsp-part="wheel-calendar-toggle"] > button',
@@ -239,6 +240,21 @@ describe('mono.css calendar', () => {
       expect(declarationsOf('[data-lsp-part="sheet"] [data-lsp-part="leap-month-choice"]')).toMatch(
         /min-block-size:\s*calc\(1\.5em \+ 6px \+ 44px\)/,
       );
+    });
+  });
+
+  describe('date guidance', () => {
+    it('gives the fix a 44px touch target and holds a line in a sheet while there is nothing to say', async () => {
+      const css = await readMonoCss();
+      const touchRules = extractAtRuleBodies(css, TOUCH_QUERY).flatMap(parseLeafRules);
+      const sheetRule = parseLeafRules(css).find((rule) =>
+        rule.selectors.includes('[data-lsp-part="sheet"] [data-lsp-part="date-guidance"]'),
+      );
+
+      expect(touchRules.find((rule) => rule.selectors.includes(DATE_GUIDANCE_BUTTON))?.declarations).toMatch(
+        /min-block-size:\s*44px/,
+      );
+      expect(sheetRule?.declarations).toMatch(/min-block-size:\s*1\.5em/);
     });
   });
 

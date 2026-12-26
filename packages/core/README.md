@@ -17,7 +17,7 @@ validateRange({ start: '2026-10-01', end: '2026-12-31' }, { maxDays: 60 });
 
 Locales: `@lunisolar-picker/core/locales/en`, `/ko` and `/ja`. Add your own with `defineLocale`.
 
-For dates in a month that also has a leap month, `leapMonthTwinOf` from `@lunisolar-picker/core/guidance` finds the same day in the other month.
+For dates in a month that also has a leap month, `leapMonthTwinOf` from `@lunisolar-picker/core/guidance` finds the same day in the other month. `explainInvalidDate` from the same entry says why typed numbers are not a usable date (no such leap month, past the end of the month, before `min` or after `max`) and which day is nearest.
 
 Most apps use this package through `@lunisolar-picker/react`.
 

@@ -28,6 +28,8 @@ For dates, `useWheelDate` builds the year, month and day options (including luna
 
 The result of `useWheelDate` also has `setValue(value)`, which turns all three columns to a date at once. _Added in 0.5.0._
 
+It has `intendedFields` too: the month and day the user chose, in the year on screen. They differ from `fields` while the wheel stands on another day because that year lacks the leap month or day 30, or because of `min` and `max`. _Added in 0.5.0._
+
 `Wheel.CalendarToggle` draws solar and lunar buttons for a date wheel. Pass it the `useWheelDate` result and place it outside `Wheel.Root`. _Added in 0.5.0._
 
 ```tsx

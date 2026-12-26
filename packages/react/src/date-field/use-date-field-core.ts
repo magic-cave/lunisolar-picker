@@ -171,7 +171,11 @@ export const useDateFieldSegments = (store: DateFieldStore, options: DateFieldSe
     getRootProps: () => ({
       ref: segmentedField.rootRef,
       role: 'group',
-      onBlur: createFocusLeaveListener(options.onFocusLeave),
+      // Constraint: 칸의 blur는 윤달 버튼으로 옮겨 간 것을 떠난 것으로 보지 않으므로, 그 버튼에서 나갈 때도 입력이 끝났음을 여기서 알림
+      onBlur: createFocusLeaveListener(() => {
+        send({ type: 'segment.blur' });
+        options.onFocusLeave?.();
+      }),
       ...partAttributes('date-field', {
         invalid: isInvalid,
         disabled: options.isDisabled,

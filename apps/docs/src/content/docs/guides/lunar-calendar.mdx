@@ -3,6 +3,7 @@ title: Korean lunar calendar
 description: Accept and display Korean lunar dates, including leap months and 30th days.
 ---
 
+import { DateGuidanceDemo } from '../../../components/demos/DateGuidanceDemo';
 import { LeapMonthChoiceDemo } from '../../../components/demos/LeapMonthChoiceDemo';
 import { LunarDatePickerDemo } from '../../../components/demos/LunarDatePickerDemo';
 import { LunarWheelDatePickerDemo } from '../../../components/demos/LunarWheelDatePickerDemo';
@@ -187,6 +188,30 @@ leapMonthTwinOf(dangi, { year: 1991, monthCode: 'M05', day: 1 }); // null
 ```
 
 _`LeapMonthChoice` and `@lunisolar-picker/core/guidance` were added in 0.5.0._
+
+### Say why a date does not exist
+
+Few people know which years have a leap 2nd month or which months stop at day 29. `DateGuidance` in the `hint` slot tells them. Paste `음력 2024년 윤2월 15일` or type lunar 30 July 1991 below, then leave the field:
+
+<DateGuidanceDemo client:only="react" />
+
+```tsx
+import { DateGuidance, DatePicker } from '@lunisolar-picker/react/pickers';
+
+<DatePicker hint={<DateGuidance />} />;
+```
+
+| Typed, then left the field | Message | Button |
+|---|---|---|
+| Lunar leap 2nd month 15, 2024 | `2024년에는 윤2월이 없어요.` | `평달 2월로 바꾸기` |
+| Lunar 30 July 1991 | `음력 1991년 7월은 29일까지예요.` | `29일로 바꾸기` |
+| A lunar date after `max="2026-10-14"` | `음력 2026년 9월 4일까지 고를 수 있어요.` | |
+
+The date is never corrected on its own: it changes only when the button is pressed. There is no button when the nearest day is outside `min` and `max` or disabled.
+
+A wheel cannot stand on a day that does not exist, so there `DateGuidance` says what the wheel did instead: `1991년에는 윤5월이 없어 5월로 맞췄어요.` The line stays while the wheel stands in for the leap month or day 30. It goes away when the user chooses the month or day that was moved, or turns to a year that has the original one.
+
+The [forms guide](../forms/#explaining-an-invalid-date) covers when the message appears and how to change the texts. _`DateGuidance` was added in 0.5.0._
 
 ## Supported range
 

@@ -6,6 +6,7 @@ import { render } from 'vitest-browser-react';
 import { Calendar, RangeCalendar } from '../index';
 import {
   CounterpartDate,
+  DateGuidance,
   DatePicker,
   DateRangePicker,
   DateTimePicker,
@@ -96,6 +97,19 @@ const SUBJECTS: readonly Subject[] = [
     name: 'date-picker-lunar',
     hasPopover: false,
     element: <DatePicker presentation="popover" defaultValue="1990-06-23[u-ca=dangi]" hint={<CounterpartDate />} />,
+  },
+  {
+    // Constraint: 무효 칸은 값으로 만들 수 없어(값은 늘 있는 날임) max 뒤의 값으로 이유 줄과 위험색을 찍음
+    name: 'date-picker-invalid',
+    hasPopover: false,
+    element: (
+      <DatePicker
+        presentation="popover"
+        defaultValue="1990-06-23[u-ca=dangi]"
+        hint={<DateGuidance />}
+        max="1990-06-22"
+      />
+    ),
   },
   {
     name: 'wheel-date-picker-lunar-sheet',

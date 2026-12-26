@@ -2,6 +2,8 @@ import { brandEpochDay, type EpochDay, type ValidationReason } from '@lunisolar-
 import { type EpochRange, invalidBecause, type Validity } from '../types';
 import type { ResolvedConstraints } from './resolve-constraints';
 
+type DayReason = Extract<ValidationReason, 'after-max' | 'before-min' | 'disabled-date' | 'outside-calendar-range'>;
+
 // Goal: 'block' 모드에서 anchor 기준으로 범위 길이 제한을 어기게 될 날은 선택 중에 고를 수 없게 함 (스펙 2.2)
 export const isEpochDayInBlockedRange = (
   anchor: EpochDay,
@@ -39,7 +41,8 @@ export const validateEpochRange = (range: EpochRange, constraints: ResolvedConst
   return invalidBecause([...otherReasons, ...(hasDisabledInside ? (['range-includes-disabled'] as const) : [])]);
 };
 
-const dayReasons = (epochDay: EpochDay, constraints: ResolvedConstraints): readonly ValidationReason[] => {
+// Constraint: core/guidance는 이유 하나만 필요해 이 함수를 바로 씀. validateEpochDay를 거치면 이유 목록 전체가 그 입구의 번들에 들어감
+export const dayReasons = (epochDay: EpochDay, constraints: ResolvedConstraints): readonly DayReason[] => {
   if (epochDay < constraints.supportedRange.min || epochDay > constraints.supportedRange.max) {
     return ['outside-calendar-range'];
   }

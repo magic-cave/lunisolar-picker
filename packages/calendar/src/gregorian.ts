@@ -9,13 +9,14 @@ const LAST_YEAR = 9999;
 // Constraint: 아래 GREGORIAN_MONTH_CODES 초기화가 이 상수를 즉시 읽으므로 알파벳 순서보다 먼저 선언해야 함
 const MONTHS_PER_YEAR = 12;
 
-const GREGORIAN_MONTH_CODES: readonly MonthCode[] = Object.freeze(
-  Array.from({ length: MONTHS_PER_YEAR }, (_, index) => toMonthCode(index + 1, false)),
+// Constraint: 아래 PURE 표시가 없으면 양력을 쓰지 않는 입구(core/guidance)의 번들에도 이 계산이 남음
+const GREGORIAN_MONTH_CODES: readonly MonthCode[] = /* @__PURE__ */ Object.freeze(
+  /* @__PURE__ */ Array.from({ length: MONTHS_PER_YEAR }, (_, index) => toMonthCode(index + 1, false)),
 );
 
 const SUPPORTED_RANGE: SupportedRange = {
-  min: epochDayFromCivil(FIRST_YEAR, 1, 1),
-  max: epochDayFromCivil(LAST_YEAR, 12, 31),
+  min: /* @__PURE__ */ epochDayFromCivil(FIRST_YEAR, 1, 1),
+  max: /* @__PURE__ */ epochDayFromCivil(LAST_YEAR, 12, 31),
 };
 
 export const gregory: CalendarSystem = {

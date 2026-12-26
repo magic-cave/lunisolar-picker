@@ -3,6 +3,8 @@ title: Forms
 description: Native form submission, form reset and react-hook-form.
 ---
 
+import { DateGuidanceDemo } from '../../../components/demos/DateGuidanceDemo';
+
 ## Native forms
 
 Give a picker a `name` and it renders one visually hidden input with the canonical value. Ranges use `startName` and `endName` and render two.
@@ -64,6 +66,59 @@ export function BirthDateForm() {
 - `onBlur` fires once when focus leaves the whole picker, not on every segment.
 - If you also pass `required` to the picker, put `noValidate` on the form. Otherwise the browser's own validation stops the submit before react-hook-form can show its message.
 - A controlled `DateRangePicker` or `DateRangeField` must pass every `onValueChange` value back as `value`, including a range whose end is still `null`.
+
+## Explaining an invalid date
+
+A date that does not exist, such as 30 February, marks the field invalid and sends `null`. `DateGuidance` in the `hint` slot of `DatePicker` or `WheelDatePicker` also says why, and offers the nearest day:
+
+<DateGuidanceDemo client:only="react" />
+
+```tsx
+import { DateGuidance, DatePicker } from '@lunisolar-picker/react/pickers';
+
+<DatePicker min="1920-01-01" max="2026-10-14" hint={<DateGuidance />} />;
+```
+
+- It is quiet while the user types and for a half-typed date. The message appears when focus leaves the segments and goes away once the numbers change.
+- The button puts in the nearest day, returns focus to the field and calls `onValueChange` once. A disabled or read-only picker shows no button.
+- Before `min` or after `max`, the message names that date in the calendar of the field. Reasons with nothing more to say, such as a disabled date, use `labels.validation` of the locale.
+- The message is part of the `aria-describedby` of the field, after your own, and a screen reader announces it once.
+- It explains only what the picker knows. Show your own errors, such as "Enter your birth date", next to it as before.
+
+The texts come in English, Japanese and Korean, chosen by the `id` of the locale; other locales get English. Replace any of them with `texts`:
+
+```tsx
+<DateGuidance
+  texts={{
+    formatPastMonthEnd: ({ lastDay, monthLabel }) => `${monthLabel} ends on day ${lastDay}.`,
+    formatChange: ({ day, month }) => (month ? `Use the regular month ${month}` : `Use day ${day}`),
+  }}
+/>
+```
+
+| `texts` | Called with | Used for |
+|---|---|---|
+| `formatMissingLeapMonth` | `year`, `month`, `isMoved`, `day` | A leap month the year does not have. `isMoved` is `true` in a wheel, which has already moved to the regular month; `day` is set only if the day changes too. |
+| `formatPastMonthEnd` | `monthLabel`, `lastDay`, `isMoved` | A day after the end of the month. |
+| `formatSelectableRange` | `firstLabel`, `lastLabel` | A date outside `min`, `max` or the calendar. The end that was not broken is `null`. |
+| `formatChange` | `month`, `day` | The button. What stays the same is `null`. |
+
+For your own UI, call `explainInvalidDate` from `@lunisolar-picker/core/guidance`:
+
+```ts
+import { dangi } from '@lunisolar-picker/calendar/dangi';
+import { resolveConstraints } from '@lunisolar-picker/core';
+import { explainInvalidDate } from '@lunisolar-picker/core/guidance';
+
+explainInvalidDate({
+  calendar: dangi,
+  constraints: resolveConstraints({}),
+  entry: { year: 1991, month: 7, isLeapMonth: false, day: 30 },
+});
+// { cause: 'past-month-end', lastDay: 29, nearest: { year: 1991, monthCode: 'M07', day: 29 } }
+```
+
+_`DateGuidance` and `explainInvalidDate` were added in 0.5.0._
 
 ## Validating constraints yourself
 
